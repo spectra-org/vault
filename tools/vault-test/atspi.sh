@@ -38,6 +38,11 @@ for a in "${apps[@]}"; do
     electron | electron-cost) pk+=(nixpkgs#electron) ;;
     qutebrowser | qutebrowser-bridge) [ -n "${QUTEBROWSER:-}" ] || pk+=(nixpkgs#qutebrowser) ;;
     esac
+    # A missing hook only shows later as fields and origins that never come.
+    [ "$a" != qutebrowser-bridge ] || [ -f hooks/qutebrowser.py ] || {
+        echo "atspi.sh: FAILED: no hooks/qutebrowser.py" >&2
+        exit 1
+    }
 done
 [ "${STANDIN:-}" = qt ] && pk+=(nixpkgs#qt6.qtdeclarative nixpkgs#qt6.qtbase)
 if [ -n "${ATSPI_CLOSURE:-}" ]; then
@@ -220,7 +225,7 @@ qutebrowser | qutebrowser-bridge) export PAGE="http://127.0.0.1:$PORT/github.htm
     # -bridge: the vault's hook in config.py reports the page origin.
     mkdir -p "$w/qb/config"
     [ "$APP" = qutebrowser-bridge ] && printf 'config.load_autoconfig(False)\nconfig.source("%s")\n' \
-        "$REPO/apps/vault/hooks/qutebrowser.py" >"$w/qb/config/config.py"
+        "$REPO/hooks/qutebrowser.py" >"$w/qb/config/config.py"
     SPECTRA_VAULT_DEBUG=1 "${QUTEBROWSER:-qutebrowser}" --basedir "$w/qb" -s qt.args '["disable-gpu"]' "$PAGE" >"$w/app.log" 2>&1 &
     wait_s=20 ;; # no page address: Qt's bridge has no Document interface
 chromium-late) chromium --user-data-dir="$w/chr" --no-first-run --no-default-browser-check --disable-gpu \
