@@ -1,0 +1,14 @@
+singleton PasswordsLook PasswordsLook.qml
+PasswordsWindow PasswordsWindow.qml
+PasswordsContent PasswordsContent.qml
+PasswordsSidebar PasswordsSidebar.qml
+PasswordsHeader PasswordsHeader.qml
+PasswordsList PasswordsList.qml
+PasswordsRow PasswordsRow.qml
+PasswordsDetail PasswordsDetail.qml
+PasswordsEditor PasswordsEditor.qml
+GeneratorPopover GeneratorPopover.qml
+EditField EditField.qml
+FactRow FactRow.qml
+FactGroup FactGroup.qml
+ItemAvatar ItemAvatar.qml

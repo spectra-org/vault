@@ -1,0 +1,23 @@
+[package]
+name = "spectra-vault-fido"
+version = "0.4.4"
+edition.workspace = true
+license.workspace = true
+
+# The protocol side of a FIDO2 authenticator (105 passkeys): CTAPHID framing,
+# CTAP2 requests and responses, credentials (authData, COSE, ES256). Pure: no
+# I/O, no async runtime, no Bitwarden code, no UI. The vault service drives it.
+[dependencies]
+aes = "0.8.4"
+base64 = "0.23.1"
+cbc = "0.1.2"
+ciborium = "0.2.2"
+getrandom = "0.3.4"
+hmac = "0.12.1"
+p256 = { version = "0.13.2", default-features = false, features = [
+  "ecdh",
+  "ecdsa",
+  "pkcs8",
+  "std",
+] }
+sha2 = "0.10.9"

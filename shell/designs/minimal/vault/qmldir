@@ -1,0 +1,2 @@
+singleton VaultLook VaultLook.qml
+VaultSshCard VaultSshCard.qml

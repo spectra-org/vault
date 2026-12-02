@@ -1,0 +1,9 @@
+singleton Look Look.qml
+AppWindow AppWindow.qml
+SpatialAnim motion/SpatialAnim.qml
+LargeAnim motion/LargeAnim.qml
+EffectsAnim motion/EffectsAnim.qml
+SmallAnim motion/SmallAnim.qml
+SmallColorAnim motion/SmallColorAnim.qml
+VaultSheetsMain VaultSheetsMain.qml
+VaultAppMain VaultAppMain.qml

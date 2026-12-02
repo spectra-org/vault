@@ -1,0 +1,18 @@
+# Known fake secrets in tests and fixtures. Each allowlist pins one rule, one
+# path and the exact fake value, so a real secret in the same file still fails.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Throwaway SSH keys for the vault's SSH agent tests (comments test@spectra, rsa@spectra)"
+targetRules = ["private-key"]
+condition = "AND"
+paths = ['''^crates/vault-service/src/bitwarden/testdata/(ed25519|rsa)$''']
+regexes = ['''-----BEGIN OPENSSH PRIVATE KEY-----''']
+
+[[allowlists]]
+description = "Made-up passphrase in a vault test"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^crates/vault-service/src/service/app_tests\.rs$''']
+regexes = ['''^fjord-Ample-tulip-73(-quench)?$''']

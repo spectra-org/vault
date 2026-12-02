@@ -1,0 +1,5 @@
+singleton VaultLink VaultLink.qml
+singleton SheetsLink SheetsLink.qml
+singleton VaultAccounts VaultAccounts.qml
+singleton Passwords Passwords.qml
+singleton PasswordsApp PasswordsApp.qml

@@ -1,0 +1,41 @@
+{
+    "manifest_version": 3,
+    "name": "Spectra",
+    "version": "0.3.1",
+    "description": "Spectra's vault in the browser: fills the logins you pick and offers to save new ones, through spectra-vault on this computer.",
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "browser@spectra-org.github.io",
+            "strict_min_version": "142.0",
+            "data_collection_permissions": {
+                "required": ["none"]
+            }
+        }
+    },
+    "permissions": ["nativeMessaging"],
+    "host_permissions": ["<all_urls>"],
+    "background": {
+        "scripts": ["core/background.js"],
+        "type": "module"
+    },
+    "content_scripts": [
+        {
+            "matches": ["<all_urls>"],
+            "all_frames": true,
+            "run_at": "document_idle",
+            "js": [
+                "modules/vault/content/field.js",
+                "modules/vault/content/capture.js",
+                "modules/vault/content/main.js"
+            ]
+        }
+    ],
+    "action": {
+        "default_icon": "icons/spectra.svg",
+        "default_title": "Spectra"
+    },
+    "icons": {
+        "48": "icons/spectra.svg",
+        "96": "icons/spectra.svg"
+    }
+}

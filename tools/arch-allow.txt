@@ -1,0 +1,11 @@
+# Exceptions to the tree checks (spectra-lint, the kit's lint crate). The list may only shrink.
+
+# scroll <file> <why>: a scroll view that keeps Qt's own wheel (091).
+
+# size <file> <lines>: may not grow; split it, then lower or remove the line.
+size crates/vault-service/src/service/core.rs 518
+
+# hyprland <design file>: imports Quickshell.Hyprland (016).
+hyprland shell/designs/minimal/VaultSheetsMain.qml
+
+# module-import <module file> <module>: a module importing another.

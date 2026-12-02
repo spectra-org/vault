@@ -1,0 +1,12 @@
+[package]
+name = "spectra-fido-helper"
+version = "0.4.4"
+edition.workspace = true
+license.workspace = true
+
+# The vault's privileged half for passkeys (105 phase 3): a tiny root service
+# that owns /dev/uhid and gives each user exactly one virtual FIDO HID device,
+# relaying raw CTAPHID reports over a unix socket. libc only: no runtime, no
+# network, no config files.
+[dependencies]
+libc = "0.2.191"

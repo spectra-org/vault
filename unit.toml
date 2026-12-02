@@ -1,0 +1,16 @@
+# The unit's facts (126): what it is, its tier, its decisions and its live test.
+kind = "app"
+tier = "stable"
+what = "Bitwarden/Vaultwarden password vault: the Passwords app, fill and autofill, TOTP, SSH agent and passkeys."
+decisions = [105, 106, 111, 114, 115, 143]
+options = [
+  "programs.spectra.vault",
+  "programs.spectra.users",
+  "programs.spectra.advanced.services.manage",
+]
+config = "vault.toml or config.toml [vault]"
+live = [
+  "cargo test -p spectra-vault (fakes), then nix develop -c tools/vault-test/run.sh (a throwaway Vaultwarden on 127.0.0.1, made-up accounts)",
+  "nix develop -c spectra-org/shell/tools/gallery/render.sh <out> all Passwords,PasswordsEdit,VaultSheets,AutofillBubble and look at the PNGs",
+  "never the user's Bitwarden, keyring, SSH agent or clipboard; uhid (passkeys) only in the VM checks vault-fido-helper and vault-passkeys",
+]

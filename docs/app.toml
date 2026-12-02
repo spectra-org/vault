@@ -1,0 +1,67 @@
+# The docs site's Apps page of the password manager (147): how it runs, its
+# accounts and what it supports. Facts from the code; keep it short.
+module = "spectra-vault"
+alone = "Everything: the app, fill, the bubble, SSH agent, passkeys; the Firefox/Zen extension is `spectra-browser`"
+shell_adds = "Shortcuts, locks with the session, hides names while sharing"
+
+standalone = [
+  "The Passwords window (`spectra-vault app`, the launcher entry Spectra Passwords) and a service that holds the unlocked vault.",
+  "Fill a login with `spectra-vault fill` (bind it yourself): types it with `wtype` (`[type] enable`) or copies it; the clipboard clears itself after 30 s.",
+  "A bubble at login fields of other apps (`[autofill]`, off by default), an SSH agent and passkeys.",
+  "Passkeys need the NixOS module too (`nixosModules.spectra-vault-fido`) for its virtual security key.",
+]
+with_shell = [
+  "Global shortcuts `spectra:passwords`, `spectra:vault_fill` and `spectra:passwords_fill` (fill from the bubble or the best match).",
+  "The vault locks when the session locks; while a screen is shared only item names show.",
+  "An SSH confirmation card in the shell (`[ssh] ask = \"shell\"`).",
+]
+accounts = [
+  "Add an account on the app's **Accounts** page or with `spectra-vault login <server> <email>`; it asks for the master password and a second factor if the account has one.",
+  "Unlocking is local, also offline: master password, a PIN (`spectra-vault pin set`) or the keyring (`[unlock] keyring`). The encrypted vault is cached per account.",
+  "No `password_file` here: a master password never sits in a file.",
+]
+
+[services]
+columns = ["What", "Supported", "Not supported"]
+rows = [
+  [
+    "Servers",
+    "Bitwarden (US and EU) and self-hosted Bitwarden or Vaultwarden, over https",
+    "SSO and Key Connector accounts, API-key login",
+  ],
+  [
+    "Second factor",
+    "Authenticator (TOTP) code, email code, new-device code; YubiKey OTP in the CLI",
+    "Duo, WebAuthn/FIDO2 as a second factor",
+  ],
+  [
+    "Items",
+    "Logins, notes, cards, identities, SSH keys (read); logins and notes (create); edit, trash, restore",
+    "Creating cards, identities and SSH keys",
+  ],
+  [
+    "One-time codes",
+    "TOTP codes of your logins",
+    "",
+  ],
+  [
+    "Passkeys",
+    "A virtual USB security key (FIDO2) for any browser or app that takes one",
+    "PIN on the key, hmac-secret, phone (hybrid), U2F",
+  ],
+  [
+    "SSH agent",
+    "Ed25519, RSA (SHA-2), ECDSA keys from the vault; asks before each use",
+    "",
+  ],
+  [
+    "Bubble at login fields",
+    "GTK 3/4, Qt 6, Firefox and Zen, Chromium and Electron apps (accessibility turned on), qutebrowser",
+    "Terminals",
+  ],
+  [
+    "Browser extension",
+    "Firefox and Zen: fills by the page and offers to save logins (`homeManagerModules.spectra-browser`)",
+    "Chromium (uses the bubble instead), passkeys in the extension",
+  ],
+]

@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = [
+  "browser/crates/browser-host",
+  "crates/fido-helper",
+  "crates/vault-core",
+  "crates/vault-fido",
+  "crates/vault-service",
+]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+
+# Build speed (109): line tables are enough for backtraces with file:line;
+# full debug info made the debug binaries 140-300 MB each and the links slow.
+# Dependencies carry none. Set `debug = true` locally to step through code.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# A proc-macro member is built with the dev profile by `cargo build` but as a
+# host dependency (no debug info) by `cargo test`: two builds of it, and of every
+# crate above it. One setting for both keeps one build (109).
+[profile.dev.package.spectra-macros]
+debug = false
+
+# The vault's KDFs (105): PBKDF2 600k / Argon2id take seconds unoptimised.
+[profile.dev.package.pbkdf2]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.hmac]
+opt-level = 3

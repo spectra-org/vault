@@ -1,0 +1,60 @@
+[package]
+name = "spectra-vault"
+version = "0.4.4"
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "spectra-vault"
+path = "src/main.rs"
+
+# The vault service (105): `spectra-vault serve`, its CLI and the
+# Bitwarden-compatible adapter. Builds on spectra-vault-core and the kit only.
+# bitwarden-crypto is used under its GPL-3.0 option (never anything from the
+# SDK's bitwarden_license/); pinned: the SDK is "internal, unstable".
+[dependencies]
+anyhow = "1.0.104"
+async-signal = "0.2.14"
+base64 = "0.23.1"
+bitwarden-crypto = "=4.0.0"
+getrandom = "0.3.4"
+hmac = "0.13.0"
+percent-encoding = "2"
+regex = "1.13.1"
+rsa09 = { package = "rsa", version = "0.9", features = ["sha2"] }
+rustix = { version = "1", features = ["fs", "mm", "net", "process"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha1 = "0.11.0"
+sha2 = "0.11.0"
+signature = "2.2"
+ssh-encoding = { version = "0.2", features = ["alloc"] }
+spectra-accounts = { git = "https://github.com/spectra-org/kit", tag = "v0.3.0" }
+spectra-qsapp = { git = "https://github.com/spectra-org/kit", tag = "v0.3.0" }
+spectra-rt = { git = "https://github.com/spectra-org/kit", tag = "v0.3.0" }
+spectra-secret = { git = "https://github.com/spectra-org/kit", tag = "v0.3.0" }
+spectra-servicekit = { git = "https://github.com/spectra-org/kit", tag = "v0.3.0", default-features = false }
+spectra-vault-core = { path = "../vault-core" }
+spectra-vault-fido = { path = "../vault-fido" }
+ssh-key = { version = "0.6.7", default-features = false, features = [
+  "std",
+  "ed25519",
+  "rsa",
+  "ecdsa",
+  "p256",
+  "p384",
+  "encryption",
+] }
+ureq = { version = "3", features = ["json"] }
+zbus = { version = "6.1.0", default-features = false, features = [
+  "default-rt",
+] }
+zeroize = "1"
+
+[dev-dependencies]
+ciborium = "0.2.2"
+p256 = { version = "0.13.2", default-features = false, features = [
+  "ecdsa",
+  "std",
+] }
+tempfile = "3.27.0"

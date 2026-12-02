@@ -1,0 +1,12 @@
+# The unit's facts (126): what it is, its tier, its decisions and its live test.
+kind = "app"
+tier = "experimental"
+what = "Zen/Firefox extension and its native host: the vault's sensor for login fields, DOM fill and save offers."
+decisions = [115, 124]
+options = ["programs.spectra.vault.browser"]
+config = "vault.toml [browser]"
+live = [
+  "nix develop -c node --test browser/tests/*.test.mjs",
+  "nix develop -c tools/browser-ext/test.sh: headless Firefox with its own HOME, profile and private D-Bus, the real host and a fake vault",
+  "look for the focus report, the DOM fill and the caught submit; never the user's Zen/Firefox, profiles or ~/.mozilla",
+]

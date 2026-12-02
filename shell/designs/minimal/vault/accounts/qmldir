@@ -1,0 +1,5 @@
+VaultAccountAdd VaultAccountAdd.qml
+VaultAccountDetail VaultAccountDetail.qml
+VaultAccountsPage VaultAccountsPage.qml
+VaultAccountApps VaultAccountApps.qml
+VaultSuggestBanner VaultSuggestBanner.qml
