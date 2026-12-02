@@ -189,6 +189,7 @@ cat >"$work/inner.sh" <<'EOF'
 set -u
 trap 'kill $(jobs -p) 2>/dev/null; wait 2>/dev/null' EXIT
 w=$WORK
+rm -f "$w/a11y.addr" # the round before's bus is gone
 dbus-daemon --config-file="$ATSPI/share/defaults/at-spi2/accessibility.conf" --nofork --print-address=3 3>"$w/a11y.addr" 2>/dev/null &
 for _ in $(seq 50); do [ -s "$w/a11y.addr" ] && break; sleep 0.1; done
 export AT_SPI_BUS_ADDRESS=$(head -1 "$w/a11y.addr")
@@ -223,10 +224,13 @@ electron) electron --ozone-platform=x11 --disable-gpu "$w/el" >"$w/app.log" 2>&1
     host=127.0.0.1 wait_s=10 ;;
 qutebrowser | qutebrowser-bridge) export PAGE="http://127.0.0.1:$PORT/github.html" QT_QUICK_BACKEND=software
     # -bridge: the vault's hook in config.py reports the page origin.
-    mkdir -p "$w/qb/config"
+    # Its own basedir per round: one left by a qutebrowser killed in the round
+    # before brings up its crash dialog ("Whoops!"), which takes the focus.
+    qb=$w/qb-$APP
+    mkdir -p "$qb/config"
     [ "$APP" = qutebrowser-bridge ] && printf 'config.load_autoconfig(False)\nconfig.source("%s")\n' \
-        "$REPO/hooks/qutebrowser.py" >"$w/qb/config/config.py"
-    SPECTRA_VAULT_DEBUG=1 "${QUTEBROWSER:-qutebrowser}" --basedir "$w/qb" -s qt.args '["disable-gpu"]' "$PAGE" >"$w/app.log" 2>&1 &
+        "$REPO/hooks/qutebrowser.py" >"$qb/config/config.py"
+    SPECTRA_VAULT_DEBUG=1 "${QUTEBROWSER:-qutebrowser}" --basedir "$qb" -s qt.args '["disable-gpu"]' "$PAGE" >"$w/app.log" 2>&1 &
     wait_s=20 ;; # no page address: Qt's bridge has no Document interface
 chromium-late) chromium --user-data-dir="$w/chr" --no-first-run --no-default-browser-check --disable-gpu \
     --ozone-platform=x11 --password-store=basic "$PAGE" >"$w/app.log" 2>&1 &
@@ -281,14 +285,7 @@ sleep 1.5
 run() { SPECTRA_VAULT_ATSPI_PID=$pid SPECTRA_VAULT_ATSPI_WANT=$want SPECTRA_VAULT_ATSPI_HOST=$host \
     SPECTRA_VAULT_FILL_DEBUG=1 "$BIN" autofill::atspi::live_tests::focused --nocapture 2>&1 | grep -E "at-spi|test result|panicked|assert"; }
 echo "== $APP (pid $pid)"
-if [ "$APP" = qutebrowser-bridge ]; then
-    # Open (126): with the hook loaded the first probe sees `Other`, not the
-    # autofocused password field (plain qutebrowser covers this probe; the
-    # watcher, the bubble and the fill below pass).
-    echo "== $APP: first probe skipped (known: Other with the hook loaded)"
-else
-    run
-fi
+run
 # The autofocused user name only: a text field (the password nearby).
 [ "$APP" = authelia ] && exit 0
 if [ $late = 1 ]; then
@@ -388,13 +385,13 @@ if [ "${APP%-bridge}" = qutebrowser ]; then
         xdotool windowfocus "$back"
         sleep 0.8
         origin_is "http://127.0.0.1:$PORT" "the origin again with the focus"
-        "${QUTEBROWSER:-qutebrowser}" --basedir "$w/qb" ":open -t http://localhost:$PORT/github.html" >/dev/null 2>&1
+        "${QUTEBROWSER:-qutebrowser}" --basedir "$qb" ":open -t http://localhost:$PORT/github.html" >/dev/null 2>&1
         sleep 3
         origin_is "http://localhost:$PORT" "a new tab's origin"
-        "${QUTEBROWSER:-qutebrowser}" --basedir "$w/qb" ":tab-prev" >/dev/null 2>&1
+        "${QUTEBROWSER:-qutebrowser}" --basedir "$qb" ":tab-prev" >/dev/null 2>&1
         sleep 1
         origin_is "http://127.0.0.1:$PORT" "the previous tab's origin"
-        "${QUTEBROWSER:-qutebrowser}" --basedir "$w/qb" ":open http://localhost:$PORT/login.html" >/dev/null 2>&1
+        "${QUTEBROWSER:-qutebrowser}" --basedir "$qb" ":open http://localhost:$PORT/login.html" >/dev/null 2>&1
         sleep 2
         origin_is "http://localhost:$PORT" "the same tab, another address"
         grep -c "spectra vault: origin" "$w/app.log" | sed 's/^/bridge: origin changes written: /'
