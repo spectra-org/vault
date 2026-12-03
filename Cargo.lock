@@ -3337,7 +3337,7 @@ source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310ab
 
 [[package]]
 name = "spectra-fido-helper"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "libc",
 ]
@@ -3393,7 +3393,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-vault"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "anyhow",
  "async-signal",
@@ -3429,7 +3429,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-vault-core"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "anyhow",
  "schemars",
@@ -3443,7 +3443,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-vault-fido"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "aes 0.8.4",
  "base64",
