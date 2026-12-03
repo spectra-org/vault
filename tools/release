@@ -4,7 +4,8 @@
 #   tools/release [preview]                 the next version and its changelog; changes nothing
 #   tools/release apply [major|minor|patch] bump every version, prepend CHANGELOG.md, refresh
 #                                           Cargo.lock, one commit (on a branch, tree clean)
-#   tools/release tag                       on master after the merge: tag v<version> (local)
+#   tools/release tag                       on master after the merge: tag v<version> (local); once
+#                                           pushed, CI makes its GitHub Release (shell decision 152)
 #   tools/release bump <repo> <tag>         pin another Spectra repo at <tag>: the Cargo git
 #                                           dependencies, the flake input and both locks
 # The level: breaking (`unit!:` or a BREAKING footer) is minor before 1.0 and major after,
@@ -72,7 +73,7 @@ tag)
     t=v$(version)
     git rev-parse -q --verify "refs/tags/$t" >/dev/null && die "$t exists"
     git tag "$t"
-    echo "tagged $t (local): git push origin $t"
+    echo "tagged $t (local): git push origin $t (CI then makes its GitHub Release, 152)"
     ;;
 bump)
     repo=${2:?bump <repo> <tag>} tag=${3:?bump <repo> <tag>}
@@ -88,7 +89,7 @@ bump)
     echo "$repo at $tag: Cargo.toml, flake.nix and both locks; check, then commit"
     ;;
 *)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac
