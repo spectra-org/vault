@@ -1,0 +1,9 @@
+# The docs site's providers of the vault (147): what it reads and sends.
+# Facts from crates/vault-service/src/bitwarden.
+
+[[provider]]
+type = "Passwords"
+name = "Bitwarden (US and EU) and self-hosted Bitwarden or Vaultwarden"
+reads = "Your encrypted vault (decrypted only on this computer), your account's key settings"
+sends = "Your email and a hash of the master password (never the password); second-factor codes; items you add, change, trash or restore, encrypted"
+sign_in = "Email, master password and a second factor if the account has one; https only"
