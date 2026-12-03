@@ -33,6 +33,7 @@ stdenvNoCC.mkDerivation {
         root = ./..;
         fileset = lib.fileset.unions [
             ../shell
+            ../links.txt
             ./spectra-vault.svg
         ];
     };
@@ -67,6 +68,8 @@ stdenvNoCC.mkDerivation {
             ${spectra-qml-kit.linkIn} shell
             cp -rL shell $out/share/spectra-vault/shell
             chmod -R u+w $out/share/spectra-vault/shell
+            # The kit files came in (linkIn skips a tree without links.txt).
+            test -f $out/share/spectra-vault/shell/designs/minimal/AppWindow.qml
             install -Dm644 nix/spectra-vault.svg $out/share/icons/hicolor/scalable/apps/spectra-vault.svg
             wrapProgram $out/bin/spectra-vault \
               --set-default SPECTRA_VAULT $out/bin/spectra-vault \
