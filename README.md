@@ -15,7 +15,7 @@ It works on its own. With the [Spectra shell](https://github.com/spectra-org/she
 | Bubble at login fields | GTK 3/4, Qt 6, Firefox, Zen, Chromium and Electron apps, qutebrowser | terminals |
 | Passkeys | any browser or app that takes a USB security key | phone (hybrid), PIN on the key, U2F |
 
-Unlocking is local, also offline: master password, a PIN, or the keyring. The master password is never read from a file.
+Unlocking is local, also offline: master password, a PIN, or the keyring; optionally a finger (fprintd) after one unlock with the master password or PIN (`[unlock.fingerprint]`). The master password is never read from a file.
 
 ## Install
 
