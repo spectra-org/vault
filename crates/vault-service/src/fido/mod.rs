@@ -187,6 +187,8 @@ pub async fn serve(core: Arc<Core>, mut link: Link) {
 }
 
 #[cfg(test)]
+mod finger_tests;
+#[cfg(test)]
 mod test_host;
 #[cfg(test)]
 mod tests;

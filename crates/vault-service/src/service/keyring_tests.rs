@@ -82,6 +82,7 @@ async fn opens_from_the_keyring_once_it_unlocks_without_a_prompt() {
                 focus: Arc::new(NoFocus),
                 keyring: k2,
                 sheets_app: Arc::new(super::sheets::NoSheetsApp),
+                reader: Arc::new(crate::fingerprint::NoReader),
             },
             source: Box::new(move || src.clone()),
             shutdown: Box::pin(std::future::pending()),

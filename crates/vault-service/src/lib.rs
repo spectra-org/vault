@@ -10,6 +10,7 @@ pub mod bitwarden;
 pub mod browser;
 pub mod cli;
 pub mod fido;
+pub mod fingerprint;
 pub mod generator;
 pub mod lock;
 pub mod output;

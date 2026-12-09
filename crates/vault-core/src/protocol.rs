@@ -19,6 +19,9 @@ pub enum Method {
     #[default]
     Password,
     Pin,
+    /// A finger the service itself saw match (a sheet's answer only;
+    /// never an `unlock`: fprintd is asked by the service, not by a client).
+    Fingerprint,
 }
 
 /// Client → service.
@@ -50,10 +53,13 @@ pub enum ClientMsg {
         #[serde(default)]
         method: Method,
     },
-    /// Locks one account, or all without one.
+    /// Locks one account, or all without one. `forget`: also drops the
+    /// user keys held for a finger unlock (`[unlock.fingerprint]`).
     Lock {
         #[serde(default)]
         account: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        forget: bool,
     },
     /// The screen lock engaged (from the shell; 093). Locks all when
     /// `[vault.lock] on_screen_lock`.
@@ -482,7 +488,10 @@ mod tests {
         ));
         assert_eq!(
             serde_json::from_str::<ClientMsg>(r#"{"type":"lock"}"#).unwrap(),
-            ClientMsg::Lock { account: None }
+            ClientMsg::Lock {
+                account: None,
+                forget: false
+            }
         );
         assert_eq!(
             serde_json::from_str::<ClientMsg>(r#"{"type":"search","query":"fo"}"#).unwrap(),

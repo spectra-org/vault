@@ -4,13 +4,15 @@
 //! requests (`up` false) never prompt.
 
 use spectra_vault_core::config::Verify;
-use spectra_vault_core::sheet::{PasskeyChoice, Sheet};
+use spectra_vault_core::protocol::Method;
+use spectra_vault_core::sheet::{Finger, FingerState, PasskeyChoice, Sheet};
 use spectra_vault_fido::ctap2::GetAssertion;
 use spectra_vault_fido::{Authenticator, CtapError};
 
 use super::ask::Ask;
 use super::pin::PinRef;
 use super::{debug, stored};
+use crate::fingerprint::flow::Run;
 use crate::vault::passkeys::Candidate;
 
 const TRIES: usize = 5;
@@ -92,15 +94,41 @@ async fn flow(ask: &mut Ask, req: &GetAssertion, pin: &PinRef) -> Result<Vec<u8>
         eprintln!("{}", debug::candidates(&ids));
     }
     let verify = ask.core.cfg().passkeys.verify == Verify::Always;
+    // A finger verifies for the accounts whose key is held (an interactive
+    // unlock came first; decision 171).
+    let fingers = if verify {
+        let names: Vec<String> = found.iter().map(|c| c.account.clone()).collect();
+        ask.core.finger_accounts(&names)
+    } else {
+        Vec::new()
+    };
+    let mut finger = (!fingers.is_empty()).then(|| {
+        let held = ask.core.fingers.lock().unwrap();
+        Finger {
+            state: FingerState::Waiting,
+            tries_left: fingers
+                .iter()
+                .map(|a| held.tries_left(a))
+                .min()
+                .unwrap_or(0),
+            ..Default::default()
+        }
+    });
+    let mut reader = finger.is_some().then(|| Run::start(&ask.core.deps.reader));
+    let mut matched = false;
+    let choices: Vec<PasskeyChoice> = found.iter().map(choice).collect();
     let mut error = String::new();
     for _ in 0..TRIES {
+        let err = std::mem::take(&mut error);
+        let show = |f: &Option<Finger>| Sheet::Passkey {
+            rp: rp.clone(),
+            choices: choices.clone(),
+            verify: verify && !found.is_empty(),
+            error: err.clone(),
+            finger: f.clone(),
+        };
         let a = ask
-            .sheet(Sheet::Passkey {
-                rp: rp.clone(),
-                choices: found.iter().map(choice).collect(),
-                verify: verify && !found.is_empty(),
-                error: std::mem::take(&mut error),
-            })
+            .sheet_finger(&show, &mut reader, &fingers, &mut finger, &mut matched)
             .await?;
         if found.is_empty() {
             return Err(CtapError::NoCredentials);
@@ -116,10 +144,17 @@ async fn flow(ask: &mut Ask, req: &GetAssertion, pin: &PinRef) -> Result<Vec<u8>
                 continue;
             }
         };
-        if verify && !ask.verified(&c.account, &a).await {
+        if verify && a.method == Method::Fingerprint {
+            // Only on the service's own match, for an account it may verify.
+            if !(matched && fingers.contains(&c.account)) {
+                error = format!("use the PIN or password for {}", c.account);
+                continue;
+            }
+        } else if verify && !ask.verified(&c.account, &a).await {
             error = "wrong PIN or password".into();
             continue;
         }
+        drop(reader.take());
         let reply = sign(ask, req, c, true, dbg)?;
         eprintln!("vault: passkeys: signed in to {rp}");
         return Ok(reply);

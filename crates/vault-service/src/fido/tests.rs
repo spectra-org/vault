@@ -30,7 +30,7 @@ use crate::service::{Deps, Opts, serve, sheets};
 use crate::vault::fake::FakeProvider;
 use crate::vault::provider::AccountRecord;
 
-struct NoType;
+pub(super) struct NoType;
 impl Typer for NoType {
     fn text(&self, _: &Secret) -> anyhow::Result<()> {
         Ok(())
@@ -39,19 +39,19 @@ impl Typer for NoType {
         Ok(())
     }
 }
-struct NoFocus;
+pub(super) struct NoFocus;
 impl FocusProbe for NoFocus {
     fn focused(&self) -> Option<String> {
         None
     }
 }
 
-const ITEMS: &str = r#"[{"id":"1","name":"Example","username":"alice","password":"pw","uris":["https://example.org/login"]},
+pub(super) const ITEMS: &str = r#"[{"id":"1","name":"Example","username":"alice","password":"pw","uris":["https://example.org/login"]},
 {"id":"2","name":"Other","username":"bob","uris":["https://other.test"]}]"#;
 
-type Rd = Lines<BufReader<UnixStream>>;
+pub(super) type Rd = Lines<BufReader<UnixStream>>;
 
-async fn until(lines: &mut Rd, want: &str) -> String {
+pub(super) async fn until(lines: &mut Rd, want: &str) -> String {
     loop {
         let l = lines.next_line().await.unwrap().expect("open");
         if l.contains(want) {
@@ -60,11 +60,11 @@ async fn until(lines: &mut Rd, want: &str) -> String {
     }
 }
 
-async fn send(w: &mut UnixStream, s: &str) {
+pub(super) async fn send(w: &mut UnixStream, s: &str) {
     w.write_all(format!("{s}\n").as_bytes()).await.unwrap();
 }
 
-async fn connect(sock: &std::path::Path) -> (Rd, UnixStream) {
+pub(super) async fn connect(sock: &std::path::Path) -> (Rd, UnixStream) {
     for _ in 0..100 {
         if let Ok(c) = UnixStream::connect(sock).await {
             return (BufReader::new(c.clone()).lines(), c);
@@ -75,13 +75,13 @@ async fn connect(sock: &std::path::Path) -> (Rd, UnixStream) {
 }
 
 /// The next sheet: its id and JSON.
-async fn sheet(sl: &mut Rd) -> (u64, Json) {
+pub(super) async fn sheet(sl: &mut Rd) -> (u64, Json) {
     let s = until(sl, "\"type\":\"sheet\"").await;
     let v: Json = serde_json::from_str(&s).unwrap();
     (v["id"].as_u64().unwrap(), v)
 }
 
-async fn answer(sw: &mut UnixStream, id: u64, rest: &str) {
+pub(super) async fn answer(sw: &mut UnixStream, id: u64, rest: &str) {
     send(
         sw,
         &format!(r#"{{"type":"sheet_answer","id":{id},"ok":true{rest}}}"#),
@@ -89,7 +89,7 @@ async fn answer(sw: &mut UnixStream, id: u64, rest: &str) {
     .await;
 }
 
-fn make_params(exclude: Option<&[u8]>) -> Value {
+pub(super) fn make_params(exclude: Option<&[u8]>) -> Value {
     let mut m = vec![
         (int(1), Value::Bytes(vec![0xc1; 32])),
         (
@@ -127,7 +127,7 @@ fn make_params(exclude: Option<&[u8]>) -> Value {
     Value::Map(m)
 }
 
-fn get_params(allow: Option<&[u8]>, up: bool) -> Value {
+pub(super) fn get_params(allow: Option<&[u8]>, up: bool) -> Value {
     let mut m = vec![
         (int(1), text("example.org")),
         (int(2), Value::Bytes(vec![0xd2; 32])),
@@ -149,13 +149,13 @@ fn get_params(allow: Option<&[u8]>, up: bool) -> Value {
 
 type Blocking<T> = spectra_rt::JoinHandle<T>;
 
-fn ctap(h: &Arc<Host>, c: u8, p: Value) -> Blocking<(u8, Vec<u8>, usize)> {
+pub(super) fn ctap(h: &Arc<Host>, c: u8, p: Value) -> Blocking<(u8, Vec<u8>, usize)> {
     let h = h.clone();
     spectra_rt::spawn_blocking(move || h.ctap(c, Some(p)))
 }
 
 /// Checks an assertion reply against the attested key; returns its flags.
-fn check_assertion(body: &[u8], vk: &p256::ecdsa::VerifyingKey, cred_id: &[u8]) -> u8 {
+pub(super) fn check_assertion(body: &[u8], vk: &p256::ecdsa::VerifyingKey, cred_id: &[u8]) -> u8 {
     let v = spectra_vault_fido::cbor::decode(body).unwrap();
     let m = Map::of(&v).unwrap();
     let cred = Map::of(m.int_key(1).unwrap()).unwrap();
@@ -214,6 +214,7 @@ async fn register_sign_in_exclude_cancel_and_relock() {
                 focus: Arc::new(NoFocus),
                 keyring: Arc::new(spectra_secret::FakeStore::default()),
                 sheets_app: Arc::new(sheets::NoSheetsApp),
+                reader: Arc::new(crate::fingerprint::NoReader),
             },
             source: Box::new(move || src.clone()),
             shutdown: Box::pin(std::future::pending()),

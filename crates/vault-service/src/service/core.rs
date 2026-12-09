@@ -32,6 +32,8 @@ pub struct Deps {
     pub keyring: Arc<dyn SecretStore>,
     /// Starts the vault's sheets app.
     pub sheets_app: Arc<dyn super::sheets::SheetsApp>,
+    /// The fingerprint reader (fprintd; `NoReader` in tests).
+    pub reader: Arc<dyn crate::fingerprint::Reader>,
 }
 
 pub struct Core {
@@ -71,6 +73,8 @@ pub struct Core {
     pub autofill: Mutex<crate::autofill::bubble::State>,
     /// The browser extension's sessions (115).
     pub browsers: crate::browser::Browsers,
+    /// The user keys held for a finger unlock (`[unlock.fingerprint]`).
+    pub fingers: Mutex<crate::fingerprint::HeldKeys>,
 }
 
 /// LEFT(SHA-256(secret), 16): CTAP's pinHash.
@@ -98,7 +102,7 @@ fn failed(op: &str, e: impl std::fmt::Display) -> ServerMsg {
     }
 }
 
-pub(super) async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
 ) -> anyhow::Result<T> {
     spectra_rt::spawn_blocking(f)
@@ -133,6 +137,7 @@ impl Core {
             search_open: AtomicBool::new(false),
             autofill: Mutex::default(),
             browsers: Default::default(),
+            fingers: Mutex::default(),
         });
         core.publish();
         core
@@ -234,8 +239,11 @@ impl Core {
                     Err(e) => failed("unlock", format!("{e:#}")),
                 }
             }
-            ClientMsg::Lock { account } => {
+            ClientMsg::Lock { account, forget } => {
                 self.lock(account.as_deref(), "asked");
+                if forget {
+                    self.finger_forget(account.as_deref(), crate::fingerprint::Why::Forgotten);
+                }
                 done("lock", "")
             }
             ClientMsg::ScreenLocked => {
@@ -397,6 +405,10 @@ impl Core {
         secret: Secret,
         method: Method,
     ) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            method != Method::Fingerprint,
+            "a finger unlocks only in the vault's own sheet"
+        );
         let from_keyring = secret.is_empty();
         let hash = (!from_keyring).then(|| secret_hash(&secret));
         let rec = self
@@ -430,6 +442,7 @@ impl Core {
             blocking(move || match method {
                 Method::Password => provider.unlock(&rec, Proof::Password(&secret)),
                 Method::Pin => provider.unlock(&rec, Proof::Pin(&secret)),
+                Method::Fingerprint => unreachable!("refused above"),
             })
             .await??
         };
@@ -437,9 +450,16 @@ impl Core {
         // there already): a new secret, the vault's only path that may show
         // the keyring's unlock prompt (111). Reads never prompt.
         let key = (keyring && !from_keyring).then(|| session.user_key());
+        // Kept for a finger only after an interactive unlock (never one
+        // from the keyring): the master password or PIN came first.
+        let finger_key =
+            (!from_keyring && self.cfg().unlock.fingerprint.enable).then(|| session.user_key());
         self.vault.lock().unwrap().opened(account, session)?;
         if let Some(h) = hash {
             self.remember_secret(account, h);
+        }
+        if let Some(k) = finger_key {
+            self.finger_arm(account, k);
         }
         if let Some(k) = key
             && let Err(e) =
@@ -490,6 +510,7 @@ impl Core {
     /// Once a second: idle lock and periodic syncs.
     pub async fn tick(self: &Arc<Self>) {
         let cfg = self.cfg();
+        self.finger_tick();
         let open = self.vault.lock().unwrap().any_open();
         if open
             && self

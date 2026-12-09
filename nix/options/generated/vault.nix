@@ -37,6 +37,11 @@ let
     atspi = o.opt { type = t.bool; description = "Ask the accessibility bus (AT-SPI) about the focused field."; rust = true; };
     enable = o.opt { type = t.bool; description = "The Fill hotkey (`spectra:vault_fill`)."; rust = true; };
   }; };
+  d.Fingerprint = t.submodule { options = {
+    enable = o.opt { type = t.bool; description = "A finger unlocks (and verifies passkey sign-ins with `[passkeys] verify = \"always\"`)."; rust = false; };
+    forget_on_suspend = o.opt { type = t.bool; description = "Forget the held keys before every suspend too, not only before a\nhibernate (a machine that can hibernate always forgets them: logind\ndoes not say which sleep comes)."; rust = false; };
+    max_age_h = o.opt { type = (t.ints.between 1 168); description = "Hours a held key lasts after the unlock that kept it (suspended time counts)."; rust = 24; };
+  }; };
   d.Lock = t.submodule { options = {
     idle_min = o.opt { type = (t.ints.between 0 1440); description = "Minutes without use until every account locks; 0 never."; rust = 15; };
     on_screen_lock = o.opt { type = t.bool; description = "Lock when Spectra's screen lock engages (the shell tells the service)."; rust = true; };
@@ -73,6 +78,7 @@ let
     enter = o.opt { type = t.bool; description = "Press Enter after the password (\"type login\")."; rust = false; };
   }; };
   d.Unlock = t.submodule { options = {
+    fingerprint = o.opt { type = d.Fingerprint; description = "`[unlock.fingerprint]`: a finger on the reader (fprintd) unlocks."; };
     keyring = o.opt { type = t.bool; description = "Keep each account's user key in the session keyring and unlock from it."; rust = false; };
   }; };
   d.Verify = t.enum [ "unlock" "always" ];

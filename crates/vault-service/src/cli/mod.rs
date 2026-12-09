@@ -33,7 +33,8 @@ usage: spectra-vault <command>
   app [open|toggle|close|quit] [--qs <path>] [--shell-dir <dir>]
                               the Passwords app (its own window; open by default)
   unlock [<name>] [--pin]     unlock (all locked accounts without a name)
-  lock [<name>]               lock one account, or all
+  lock [<name>] [--forget]    lock one account, or all; --forget also drops the
+                              keys kept for a finger unlock
   pin set|clear <name>        a PIN for quick unlocks (the account must be open)
   status                      accounts, locked or not, last sync
   sync                        sync the open accounts now
@@ -60,7 +61,10 @@ pub enum Cmd {
         name: Option<String>,
         pin: bool,
     },
-    Lock(Option<String>),
+    Lock {
+        name: Option<String>,
+        forget: bool,
+    },
     Pin {
         name: String,
         set: bool,
@@ -159,7 +163,10 @@ pub fn parse(args: Vec<String>) -> anyhow::Result<Cmd> {
             name: words.first().map(|s| s.to_string()),
             pin: flag("--pin"),
         },
-        "lock" => Cmd::Lock(words.first().map(|s| s.to_string())),
+        "lock" => Cmd::Lock {
+            name: words.first().map(|s| s.to_string()),
+            forget: flag("--forget"),
+        },
         "pin" => match (words.first().map(|s| s.as_str()), words.get(1)) {
             (Some(op @ ("set" | "clear")), Some(n)) => Cmd::Pin {
                 name: n.to_string(),
@@ -322,10 +329,16 @@ pub async fn run(cmd: Cmd) -> anyhow::Result<()> {
                 println!("{n}: unlocked");
             }
         }
-        Cmd::Lock(n) => {
+        Cmd::Lock { name, forget } => {
             Link::start()
                 .await?
-                .ask(&ClientMsg::Lock { account: n }, "lock")
+                .ask(
+                    &ClientMsg::Lock {
+                        account: name,
+                        forget,
+                    },
+                    "lock",
+                )
                 .await?;
         }
         Cmd::Pin { name, set } => {
@@ -420,6 +433,13 @@ mod tests {
             Cmd::Pin {
                 name: "work".into(),
                 set: true
+            }
+        );
+        assert_eq!(
+            p("lock work --forget").unwrap(),
+            Cmd::Lock {
+                name: Some("work".into()),
+                forget: true
             }
         );
         assert!(p("pin work").is_err());

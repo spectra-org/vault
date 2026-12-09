@@ -120,6 +120,7 @@ pub(crate) async fn rig_with(
             focus: Arc::new(At("0xabc")),
             keyring: Arc::new(spectra_secret::FakeStore::default()),
             sheets_app: Arc::new(crate::service::sheets::NoSheetsApp),
+            reader: Arc::new(crate::fingerprint::NoReader),
         },
     );
     *core.fill_ports.lock().unwrap() = Ports {

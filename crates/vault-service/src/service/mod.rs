@@ -19,6 +19,7 @@ mod secret_hashes;
 pub mod sheets;
 pub mod signin;
 mod socket;
+mod unlock_sheet;
 pub mod write;
 
 use std::future::Future;
@@ -161,10 +162,15 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
                 bye_tx.send_replace(true);
                 break;
             },
-            Some(()) = sleep_rx.recv() => {
-                if core.cfg().lock.on_suspend {
+            Some(s) = sleep_rx.recv() => {
+                let c = core.cfg();
+                if c.lock.on_suspend {
                     core.lock(None, "suspend");
                 }
+                if crate::fingerprint::held::forget_before_sleep(c.unlock.fingerprint.forget_on_suspend, s.may_hibernate) {
+                    core.finger_forget(None, crate::fingerprint::Why::Sleep);
+                }
+                let _ = s.done.send(());
             },
             () = spectra_rt::time::sleep(TICK) => {
                 if let Some(new) = watch.tick((o.source)())
@@ -176,8 +182,12 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
                     let autofill_changed = c.enable != cfg.enable || c.autofill != cfg.autofill;
                     let passkeys_changed = c.passkeys.enable != cfg.passkeys.enable
                         || c.passkeys.socket != cfg.passkeys.socket;
+                    let finger_off = cfg.unlock.fingerprint.enable && !c.unlock.fingerprint.enable;
                     cfg = c;
                     *core.cfg.lock().unwrap() = cfg.clone();
+                    if finger_off {
+                        core.finger_forget(None, crate::fingerprint::Why::Forgotten);
+                    }
                     if passkeys_changed {
                         if let Some(p) = passkeys.take() {
                             p.abort();

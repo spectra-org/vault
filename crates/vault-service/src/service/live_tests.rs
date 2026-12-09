@@ -91,6 +91,7 @@ pub(super) async fn start(dir: &std::path::Path, state: &std::path::Path) -> Run
                 focus: Arc::new(NoFocus),
                 keyring: Arc::new(spectra_secret::FakeStore::default()),
                 sheets_app: Arc::new(super::sheets::NoSheetsApp),
+                reader: Arc::new(crate::fingerprint::NoReader),
             },
             source: Box::new(move || src.clone()),
             shutdown: Box::pin(std::future::pending()),

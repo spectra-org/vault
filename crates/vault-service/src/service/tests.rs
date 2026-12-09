@@ -96,6 +96,7 @@ async fn unlock_search_copy_privacy_lock_ssh_quit() {
                 focus: Arc::new(Focus),
                 keyring: Arc::new(spectra_secret::FakeStore::default()),
                 sheets_app: Arc::new(super::sheets::NoSheetsApp),
+                reader: Arc::new(crate::fingerprint::NoReader),
             },
             source: Box::new(move || src.clone()),
             shutdown: Box::pin(std::future::pending()),

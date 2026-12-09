@@ -12,7 +12,6 @@ use std::time::Duration;
 
 use anyhow::anyhow;
 use spectra_rt::sync::oneshot;
-use spectra_vault_core::model::Status;
 use spectra_vault_core::protocol::{Method, ServerMsg};
 use spectra_vault_core::sheet::{Answer, Sheet};
 
@@ -26,8 +25,6 @@ pub const CONNECT: Duration = Duration::from_secs(8);
 pub const WAIT: Duration = Duration::from_secs(120);
 /// How often the app's start is asked again while none connects.
 const RESTART: Duration = Duration::from_millis(250);
-/// Unlock tries per sheet.
-const TRIES: usize = 5;
 
 /// The sheets waiting for an answer, and the ids taken down already: a
 /// sheet taken down before it went out (its ask still waiting for the app
@@ -133,22 +130,37 @@ impl Core {
     /// its answer; `None`: no app, timed out or the app went away. The
     /// sheet stays up until [`Core::sheet_done`].
     pub async fn ask_sheet(&self, id: u64, sheet: Sheet, wait: Duration) -> Option<Answer> {
+        let rx = self.post_sheet(id, sheet).await?;
+        let r = spectra_rt::time::timeout(wait, rx).await;
+        self.sheet_waits.lock().unwrap().remove(&id);
+        r.ok().and_then(Result::ok)
+    }
+
+    /// Shows `sheet` as `id` and gives the receiver of its answer (None:
+    /// no sheets app, or taken down already). The caller removes the wait.
+    pub async fn post_sheet(&self, id: u64, sheet: Sheet) -> Option<oneshot::Receiver<Answer>> {
         if !self.sheets_ready(CONNECT).await {
             return None;
         }
         let (tx, rx) = oneshot::channel();
-        {
-            let mut w = self.sheet_waits.lock().unwrap();
-            if w.done.contains(&id) {
-                return None;
-            }
-            w.open.insert(id, (tx, sheet.clone()));
-            // Under the lock: a `sheet_done` can only come after it.
+        let mut w = self.sheet_waits.lock().unwrap();
+        if w.done.contains(&id) {
+            return None;
+        }
+        w.open.insert(id, (tx, sheet.clone()));
+        // Under the lock: a `sheet_done` can only come after it.
+        let _ = self.sheets.send(ServerMsg::Sheet { id, sheet });
+        Some(rx)
+    }
+
+    /// A waiting sheet shown again with new contents (the finger's state);
+    /// nothing once it was answered or taken down.
+    pub fn sheet_update(&self, id: u64, sheet: Sheet) {
+        let mut w = self.sheet_waits.lock().unwrap();
+        if let Some(open) = w.open.get_mut(&id) {
+            open.1 = sheet.clone();
             let _ = self.sheets.send(ServerMsg::Sheet { id, sheet });
         }
-        let r = spectra_rt::time::timeout(wait, rx).await;
-        self.sheet_waits.lock().unwrap().remove(&id);
-        r.ok().and_then(Result::ok)
     }
 
     /// Takes the sheet down everywhere, also one still on its way.
@@ -173,72 +185,6 @@ impl Core {
         }
     }
 
-    /// The account an unlock sheet is for: `account`, else the first
-    /// locked one.
-    fn locked_account(&self, account: Option<&str>) -> anyhow::Result<String> {
-        let accounts = self.state.borrow().accounts.clone();
-        let a = match account {
-            Some(n) => accounts.iter().find(|a| a.name == n),
-            // Signed in: one that needs a sign-in first opens in the accounts page.
-            None => accounts
-                .iter()
-                .find(|a| a.status == Status::Locked && a.login == "ok"),
-        };
-        a.map(|a| a.name.clone())
-            .ok_or_else(|| anyhow!("no locked account"))
-    }
-
-    /// VK1: asks for the master password or PIN in the sheets app until
-    /// the account opens, the user cancels, or `TRIES` wrong answers.
-    pub async fn unlock_with_sheet(
-        &self,
-        account: Option<&str>,
-        reason: &str,
-    ) -> anyhow::Result<()> {
-        let name = self.locked_account(account)?;
-        let info = self
-            .state
-            .borrow()
-            .accounts
-            .iter()
-            .find(|a| a.name == name)
-            .cloned()
-            .unwrap_or_default();
-        if info.status == Status::Unlocked {
-            return Ok(());
-        }
-        let id = self.sheet_id();
-        let mut error = String::new();
-        let r = async {
-            for _ in 0..TRIES {
-                let sheet = Sheet::Unlock {
-                    account: name.clone(),
-                    email: info.email.clone(),
-                    server: info.server.clone(),
-                    pin: info.pin,
-                    reason: reason.to_string(),
-                    error: std::mem::take(&mut error),
-                };
-                let a = self
-                    .ask_sheet(id, sheet, WAIT)
-                    .await
-                    .ok_or_else(|| anyhow!("no answer (is the sheets app there?)"))?;
-                if !a.ok {
-                    anyhow::bail!("cancelled");
-                }
-                let method = a.method;
-                match self.unlock(&name, Secret::text(a.secret), method).await {
-                    Ok(()) => return Ok(()),
-                    Err(e) => error = format!("{e:#}"),
-                }
-            }
-            Err(anyhow!("{error}"))
-        }
-        .await;
-        self.sheet_done(id);
-        r
-    }
-
     /// For passkeys and the like: the account must be open; asks with the
     /// unlock sheet when it is not.
     pub async fn ensure_open(&self, account: &str, reason: &str) -> anyhow::Result<()> {
@@ -251,6 +197,9 @@ impl Core {
     /// Checks a typed secret against an open account without changing
     /// anything (passkeys with `verify = "always"`).
     pub async fn verify_secret(&self, account: &str, secret: Secret, method: Method) -> bool {
+        if method == Method::Fingerprint {
+            return false;
+        }
         let Some(rec) = self.vault.lock().unwrap().record(account) else {
             return false;
         };
@@ -259,7 +208,7 @@ impl Core {
         let ok = spectra_rt::spawn_blocking(move || {
             let proof = match method {
                 Method::Password => Proof::Password(&secret),
-                Method::Pin => Proof::Pin(&secret),
+                Method::Pin | Method::Fingerprint => Proof::Pin(&secret),
             };
             provider.unlock(&rec, proof).is_ok()
         })

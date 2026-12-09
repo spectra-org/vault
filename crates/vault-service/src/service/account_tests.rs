@@ -164,6 +164,7 @@ async fn add_sign_in_out_remove_and_the_shell_never_sends_secrets() {
                 focus: Arc::new(NoFocus),
                 keyring: Arc::new(spectra_secret::FakeStore::default()),
                 sheets_app: Arc::new(sheets::NoSheetsApp),
+                reader: Arc::new(crate::fingerprint::NoReader),
             },
             source: Box::new(move || src.clone()),
             shutdown: Box::pin(std::future::pending()),

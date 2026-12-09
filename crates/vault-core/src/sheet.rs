@@ -13,6 +13,9 @@ use serde::{Deserialize, Serialize};
 use crate::model::ItemRow;
 use crate::protocol::Method;
 
+mod finger;
+pub use finger::{Finger, FingerState};
+
 /// What a sheet asks. `kind` on the wire.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -36,6 +39,9 @@ pub enum Sheet {
         reason: String,
         #[serde(default)]
         error: String,
+        /// The finger (FV2): None while fingerprint unlock is off.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finger: Option<Finger>,
     },
     /// PK1: sign in to `rp` with one of `choices` (empty: "no passkey for
     /// this site"). `verify`: ask for the PIN or master password too
@@ -48,6 +54,11 @@ pub enum Sheet {
         verify: bool,
         #[serde(default)]
         error: String,
+        /// With `verify`: a finger verifies too (FV2); the answer then
+        /// has `method` "fingerprint" and only counts after the service saw
+        /// the match itself.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finger: Option<Finger>,
     },
     /// PN1: save a new passkey for `rp` on one of `targets` (existing
     /// logins) or as a new login in one of `accounts` (choice
@@ -285,6 +296,7 @@ mod tests {
                 pin: true,
                 reason: "Spectra launcher".into(),
                 error: String::new(),
+                finger: None,
             },
         });
         assert!(

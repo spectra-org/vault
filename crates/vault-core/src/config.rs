@@ -10,6 +10,7 @@ mod browser;
 mod file;
 mod fill;
 mod passkeys;
+mod unlock;
 mod window;
 
 pub use autofill::{Autofill, Fallback, Match, Show, Suggest, Totp, Trigger};
@@ -17,6 +18,7 @@ pub use browser::Browser;
 pub use file::{Source, load, parse_spectra_toml, parse_vault_toml, source};
 pub use fill::Fill;
 pub use passkeys::{Passkeys, Verify};
+pub use unlock::{Fingerprint, Unlock};
 pub use window::{Close, Placement, Window};
 
 /// How the SSH agent asks before a key signs.
@@ -102,13 +104,6 @@ impl Default for Lock {
             on_suspend: true,
         }
     }
-}
-
-#[derive(Deserialize, schemars::JsonSchema, Debug, Clone, PartialEq, Default)]
-#[serde(default, deny_unknown_fields)]
-pub struct Unlock {
-    /// Keep each account's user key in the session keyring and unlock from it.
-    pub keyring: bool,
 }
 
 #[derive(Deserialize, schemars::JsonSchema, Debug, Clone, PartialEq)]
@@ -242,6 +237,7 @@ impl Config {
             anyhow::bail!("vault: autofill.suggest_after must be 0-100");
         }
         self.passkeys.validate()?;
+        self.unlock.fingerprint.validate()?;
         accounts::validate(&self.accounts)?;
         Ok(())
     }

@@ -57,6 +57,7 @@ async fn serve() -> anyhow::Result<()> {
             focus: Arc::new(Hyprctl),
             keyring: Arc::new(spectra_secret::Keyring::session("Spectra vault")),
             sheets_app: Arc::new(QsSheets::new(&state)),
+            reader: Arc::new(spectra_vault::fingerprint::Fprintd::system()),
         },
         source: Box::new(|| config::source(&paths::env)),
         shutdown: signal_shutdown()?,

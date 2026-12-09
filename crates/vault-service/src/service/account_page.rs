@@ -204,6 +204,7 @@ impl Core {
             return Err("not_found");
         }
         self.lock(Some(name), "signed out");
+        self.finger_forget(Some(name), crate::fingerprint::Why::Forgotten);
         self.vault
             .lock()
             .unwrap()

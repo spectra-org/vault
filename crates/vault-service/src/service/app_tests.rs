@@ -100,6 +100,7 @@ async fn library_edit_delete_restore_generate() {
                 focus: Arc::new(NoFocus),
                 keyring: Arc::new(spectra_secret::FakeStore::default()),
                 sheets_app: Arc::new(super::sheets::NoSheetsApp),
+                reader: Arc::new(crate::fingerprint::NoReader),
             },
             source: Box::new(move || src.clone()),
             shutdown: Box::pin(std::future::pending()),

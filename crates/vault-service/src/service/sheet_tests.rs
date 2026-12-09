@@ -93,6 +93,7 @@ fn service(app: Arc<dyn sheets::SheetsApp>) -> (tempfile::TempDir, std::path::Pa
                 focus: Arc::new(NoFocus),
                 keyring: Arc::new(spectra_secret::FakeStore::default()),
                 sheets_app: app,
+                reader: Arc::new(crate::fingerprint::NoReader),
             },
             source: Box::new(move || src.clone()),
             shutdown: Box::pin(std::future::pending()),

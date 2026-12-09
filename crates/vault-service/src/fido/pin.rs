@@ -88,6 +88,7 @@ async fn learn_a_secret(ask: &mut Ask) -> Result<(), CtapError> {
             pin: info.pin,
             reason: REASON.into(),
             error: String::new(),
+            finger: None,
         })
         .await?;
     if !a.ok {

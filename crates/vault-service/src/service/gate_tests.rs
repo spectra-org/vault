@@ -46,6 +46,7 @@ fn core(toml: &str) -> Arc<Core> {
             focus: Arc::new(NoFocus),
             keyring: Arc::new(spectra_secret::FakeStore::default()),
             sheets_app: Arc::new(crate::service::sheets::NoSheetsApp),
+            reader: Arc::new(crate::fingerprint::NoReader),
         },
     )
 }
