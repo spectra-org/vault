@@ -111,3 +111,72 @@ function spaced(code) {
     const c = String(code ?? "");
     return c.length === 6 ? c.slice(0, 3) + " " + c.slice(3) : c;
 }
+
+// --- The finger (FV2, decision 171): `f` is a sheet's `finger` ----------
+
+// The reader listens (or just matched): FV2 shows the print first.
+function fingerLive(f) {
+    return ["waiting", "reading", "retry", "no_match", "matched"].includes(f?.state ?? "");
+}
+
+// The headline under the print. `verb`: "unlock work", "continue".
+function fingerTitle(f, verb) {
+    switch (f?.state ?? "") {
+    case "reading":
+        return "Reading…";
+    case "retry":
+        return ({
+                center: "Center your finger on the reader",
+                short: "Too short. Try again.",
+                remove: "Lift your finger and try again"
+            })[f.hint] ?? "Try again";
+    case "no_match":
+        return "No match. Try again.";
+    case "matched":
+        return verb === "continue" ? "Verified" : "Unlocked";
+    default:
+        return "Touch the reader to " + verb;
+    }
+}
+
+// "2 tries left" after a no-match, else "".
+function fingerTries(f) {
+    if ((f?.state ?? "") !== "no_match")
+        return "";
+    const n = f.tries_left ?? 0;
+    return n + (n === 1 ? " try left" : " tries left");
+}
+
+// One line when the finger is out for now (typing instead), else "".
+function fingerLine(f, pin) {
+    const type = pin ? "Type your PIN." : "Type your master password.";
+    switch (f?.state ?? "") {
+    case "off":
+        return "Fingerprint off after 3 tries. " + type;
+    case "unavailable":
+        return (({
+                    busy: "The fingerprint reader is busy.",
+                    no_reader: "No fingerprint reader.",
+                    no_fingers: "No finger enrolled.",
+                    denied: "The fingerprint reader is not allowed here.",
+                    no_service: "fprintd is not running."
+                })[f.hint] ?? "The fingerprint reader failed.") + " " + type;
+    default:
+        return "";
+    }
+}
+
+// The note while no key is held: [bold, rest], or null.
+function fingerNeeds(f, account, pin) {
+    if ((f?.state ?? "") !== "needs_unlock")
+        return null;
+    const what = pin ? "PIN or master password" : "Master password";
+    const head = ({
+            expired: what + " needed: the fingerprint unlock expired.",
+            forgotten: what + " needed once more.",
+            tries: what + " needed after 3 tries.",
+            sleep: what + " needed once after the sleep."
+        })[f.why] ?? what + " needed once after a restart.";
+    const h = f.max_age_h ?? 0;
+    return [head, "Then your finger unlocks " + account + (h > 0 ? " for up to " + h + " h." : ".")];
+}

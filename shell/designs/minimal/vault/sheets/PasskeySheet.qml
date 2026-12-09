@@ -12,10 +12,14 @@ import "../../../../modules/vault/sheets.js" as S
 // the item, the account's chip), the first selected; with `verify` the PIN
 // or master password of the chosen account inline. ↑/↓ choose, Enter
 // continues, Esc cancels. None found: says so, one Cancel.
+// With the finger (FV2, decision 171): while the service's reader listens
+// the inline check is the print ("Touch the reader", "Use PIN" to type);
+// once the service shows a match the sheet answers with the chosen
+// passkey and `method` "fingerprint" (the service checks its own match).
 //   sheet:  {id, kind: "passkey", rp, choices: [{id, account, item, user,
-//           display}], verify, error}
+//           display}], verify, error, finger?: {state, tries_left, hint}}
 //   vault:  the service's state (colours, which account has a PIN)
-//   busy, later (show the fingerprint reader as a later option, dashed)
+//   busy
 //   answered(a): {ok, choice, secret?, method?} or {ok: false}
 FocusScope {
     id: root
@@ -23,11 +27,17 @@ FocusScope {
     property var sheet: null
     property var vault: null
     property bool busy: false
-    property bool later: false
     readonly property var choices: sheet?.choices ?? []
     readonly property bool none: choices.length === 0
     property int current: 0
     readonly property var chosen: choices[Math.max(0, Math.min(current, choices.length - 1))] ?? null
+    readonly property var finger: sheet?.finger ?? null
+    // Typing chosen over the finger ("Use PIN").
+    property bool typing: false
+    readonly property bool fingerFirst: sheet?.verify === true && !none && S.fingerLive(finger) && !fingerFailed && (!typing || finger.state === "matched")
+    property bool fingerSent: false
+    // The service refused the finger for the chosen passkey's account: typing.
+    property bool fingerFailed: false
 
     signal answered(var a)
 
@@ -35,7 +45,7 @@ FocusScope {
     height: card.height
 
     function go(): void {
-        if (busy)
+        if (busy || (fingerFirst && finger?.state !== "matched"))
             return;
         if (none) {
             cancel();
@@ -45,7 +55,9 @@ FocusScope {
             ok: true,
             choice: chosen.id
         };
-        if (sheet?.verify === true) {
+        if (fingerFirst) {
+            a.method = "fingerprint";
+        } else if (sheet?.verify === true) {
             const p = verify.proof();
             if (p.secret === "")
                 return;
@@ -65,12 +77,22 @@ FocusScope {
             current = (current + d + choices.length) % choices.length;
     }
     onSheetChanged: {
-        if ((sheet?.error ?? "") !== "")
+        if ((sheet?.error ?? "") !== "") {
             card.shake();
+            if (fingerSent) {
+                fingerFailed = true;
+                typing = true;
+            }
+        }
         focusInput();
+        // The service saw a match: sign in with the chosen passkey.
+        if (fingerFirst && finger?.state === "matched" && !fingerSent) {
+            fingerSent = true;
+            go();
+        }
     }
     function focusInput(): void {
-        if (sheet?.verify === true && !none)
+        if (sheet?.verify === true && !none && !fingerFirst)
             verify.forceActiveFocus();
         else
             root.forceActiveFocus();
@@ -128,37 +150,45 @@ FocusScope {
                 }
             }
         }
-        Item {
-            visible: root.later && !root.none
+        Row {
+            visible: root.fingerFirst
             width: parent.width
-            height: Look.control.lg + Look.space.sm
+            spacing: Look.space.lg
 
-            DashedFrame {}
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: Look.space.md
+            FingerDisc {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Look.space.md
+                size: VaultLook.fingerDiscSmall
+                mode: root.finger?.state ?? "waiting"
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - VaultLook.fingerDiscSmall - Look.space.lg
+                spacing: Look.space.xs
 
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "fingerprint"
-                    size: Look.icon.xl - Look.space.xs
-                    color: Theme.outline
-                }
                 Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    role: "bodySmall"
-                    color: Theme.outline
-                    width: card.column.width - 3 * Look.space.md - Look.icon.xl
+                    width: parent.width
+                    role: "bodyStrong"
                     wrapMode: Text.Wrap
-                    text: "Later: touch the fingerprint reader to continue (fprintd). Not built."
+                    color: root.finger?.state === "no_match" ? Theme.error : root.finger?.state === "matched" ? Theme.green : Theme.onSurface
+                    text: [S.fingerTitle(root.finger, "continue"), S.fingerTries(root.finger)].filter(s => s).join(" · ")
+                }
+                SheetLink {
+                    visible: root.finger?.state !== "matched"
+                    text: verify.pin ? "Use PIN" : "Use master password"
+                    onClicked: {
+                        root.typing = true;
+                        root.focusInput();
+                    }
                 }
             }
         }
+        SheetInfo {
+            width: parent.width
+            text: root.sheet?.verify === true && !root.none && !root.fingerFirst ? S.fingerLine(root.finger, verify.usePin) : ""
+        }
         SheetVerify {
             id: verify
-            visible: root.sheet?.verify === true && !root.none
+            visible: root.sheet?.verify === true && !root.none && !root.fingerFirst
             width: parent.width
             account: root.chosen?.account ?? ""
             pin: S.accountOf(root.vault, account)?.pin === true
@@ -212,6 +242,7 @@ FocusScope {
                 onClicked: root.cancel()
             }
             SheetButton {
+                visible: !root.fingerFirst
                 kind: "filled"
                 enabled: !root.busy
                 text: root.busy ? "Signing in…" : "Continue"

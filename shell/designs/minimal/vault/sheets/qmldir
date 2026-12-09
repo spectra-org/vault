@@ -25,3 +25,7 @@ AutofillSuggest AutofillSuggest.qml
 HintSheet HintSheet.qml
 SaveLoginCard SaveLoginCard.qml
 SaveLoginWindow SaveLoginWindow.qml
+FingerDisc FingerDisc.qml
+FingerNote FingerNote.qml
+SheetLink SheetLink.qml
+SheetInfo SheetInfo.qml

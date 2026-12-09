@@ -34,6 +34,9 @@ Singleton {
     // SS1's countdown ring and its stroke; the facts' key column.
     readonly property int ring: Look.control.md
     readonly property int ringStroke: Look.space.xs
+    // FV2: the print on the unlock sheet, and beside PK1's passkeys.
+    readonly property int fingerDisc: 2 * Look.control.lg
+    readonly property int fingerDiscSmall: Look.control.lg + Look.space.lg
     readonly property int factsKey: 110
     // The scrim over the focused monitor (the mockup's 55 %).
     readonly property real scrim: 0.55
