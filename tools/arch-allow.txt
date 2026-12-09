@@ -3,7 +3,7 @@
 # scroll <file> <why>: a scroll view that keeps Qt's own wheel (091).
 
 # size <file> <lines>: may not grow; split it, then lower or remove the line.
-size crates/vault-service/src/service/core.rs 518
+size crates/vault-service/src/service/core.rs 506
 
 # hyprland <design file>: imports Quickshell.Hyprland (016).
 hyprland shell/designs/minimal/VaultSheetsMain.qml

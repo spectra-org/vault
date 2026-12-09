@@ -19,6 +19,7 @@ mod secret_hashes;
 pub mod sheets;
 pub mod signin;
 mod socket;
+mod sync;
 mod unlock_sheet;
 pub mod write;
 
