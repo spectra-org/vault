@@ -12,8 +12,13 @@ import "../../../../modules/vault/sheets.js" as S
 // passkey" when one already holds one) and a New login; the login with the
 // passkey's user name selected. With `verify` the chosen account's PIN or
 // master password inline. ↑/↓ choose, Enter saves, Esc cancels.
+// With the finger (FV2, decision 171), as on PK1: while the service's
+// reader listens the check is the print ("Touch the reader to save", "Use
+// PIN" to type); once the service shows a match the sheet saves on the
+// chosen row with `method` "fingerprint" (the service checks its own match).
 //   sheet: {id, kind: "passkey_save", rp, user, targets: [{id, account,
-//          name, username, has_passkey}], accounts, verify, error}
+//          name, username, has_passkey}], accounts, verify, error,
+//          finger?: {state, tries_left, hint}}
 //   vault, busy; answered(a): {ok, choice, secret?, method?} or {ok: false}
 FocusScope {
     id: root
@@ -25,6 +30,13 @@ FocusScope {
     // Every row in order, for ↑/↓.
     readonly property var order: sections.reduce((all, s) => all.concat(s.rows.map(r => r.id)), [])
     property string choice: S.saveDefault(sheet)
+    readonly property var finger: sheet?.finger ?? null
+    // Typing chosen over the finger ("Use PIN").
+    property bool typing: false
+    readonly property bool fingerFirst: sheet?.verify === true && S.fingerLive(finger) && !fingerFailed && (!typing || finger.state === "matched")
+    property bool fingerSent: false
+    // The service refused the finger for the chosen row's account: typing.
+    property bool fingerFailed: false
 
     signal answered(var a)
 
@@ -32,13 +44,15 @@ FocusScope {
     height: card.height
 
     function save(): void {
-        if (busy || choice === "")
+        if (busy || choice === "" || (fingerFirst && finger?.state !== "matched"))
             return;
         const a = {
             ok: true,
             choice: choice
         };
-        if (sheet?.verify === true) {
+        if (fingerFirst) {
+            a.method = "fingerprint";
+        } else if (sheet?.verify === true) {
             const p = verify.proof();
             if (p.secret === "")
                 return;
@@ -62,12 +76,22 @@ FocusScope {
     onSheetChanged: {
         if (!order.includes(choice))
             choice = S.saveDefault(sheet);
-        if ((sheet?.error ?? "") !== "")
+        if ((sheet?.error ?? "") !== "") {
             card.shake();
+            if (fingerSent) {
+                fingerFailed = true;
+                typing = true;
+            }
+        }
         focusInput();
+        // The service saw a match: save on the chosen row.
+        if (fingerFirst && finger?.state === "matched" && !fingerSent) {
+            fingerSent = true;
+            save();
+        }
     }
     function focusInput(): void {
-        if (sheet?.verify === true)
+        if (sheet?.verify === true && !fingerFirst)
             verify.forceActiveFocus();
         else
             root.forceActiveFocus();
@@ -136,9 +160,24 @@ FocusScope {
                 }
             }
         }
+        FingerCheck {
+            visible: root.fingerFirst
+            width: parent.width
+            finger: root.finger
+            verb: "save"
+            link: verify.pin ? "Use PIN" : "Use master password"
+            onTypeChosen: {
+                root.typing = true;
+                root.focusInput();
+            }
+        }
+        SheetInfo {
+            width: parent.width
+            text: root.sheet?.verify === true && !root.fingerFirst ? S.fingerLine(root.finger, verify.usePin) : ""
+        }
         SheetVerify {
             id: verify
-            visible: root.sheet?.verify === true
+            visible: root.sheet?.verify === true && !root.fingerFirst
             width: parent.width
             account: S.choiceAccount(root.choice)
             pin: S.accountOf(root.vault, account)?.pin === true
@@ -158,6 +197,7 @@ FocusScope {
                 onClicked: root.cancel()
             }
             SheetButton {
+                visible: !root.fingerFirst
                 kind: "filled"
                 enabled: !root.busy && root.choice !== ""
                 text: root.busy ? "Saving…" : "Save"

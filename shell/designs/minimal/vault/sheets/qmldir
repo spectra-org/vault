@@ -29,3 +29,4 @@ FingerDisc FingerDisc.qml
 FingerNote FingerNote.qml
 SheetLink SheetLink.qml
 SheetInfo SheetInfo.qml
+FingerCheck FingerCheck.qml

@@ -119,7 +119,8 @@ function fingerLive(f) {
     return ["waiting", "reading", "retry", "no_match", "matched"].includes(f?.state ?? "");
 }
 
-// The headline under the print. `verb`: "unlock work", "continue".
+// The headline under the print. `verb`: "unlock work", "continue", "save",
+// "fill" (the bubble: it unlocks).
 function fingerTitle(f, verb) {
     switch (f?.state ?? "") {
     case "reading":
@@ -133,7 +134,7 @@ function fingerTitle(f, verb) {
     case "no_match":
         return "No match. Try again.";
     case "matched":
-        return verb === "continue" ? "Verified" : "Unlocked";
+        return verb.startsWith("unlock") || verb === "fill" ? "Unlocked" : "Verified";
     default:
         return "Touch the reader to " + verb;
     }
@@ -179,4 +180,13 @@ function fingerNeeds(f, account, pin) {
         })[f.why] ?? what + " needed once after a restart.";
     const h = f.max_age_h ?? 0;
     return [head, "Then your finger unlocks " + account + (h > 0 ? " for up to " + h + " h." : ".")];
+}
+
+// The bubble's one line while the finger is out (no key held, off, the
+// reader unusable), else "".
+function fingerShort(f, pin) {
+    if ((f?.state ?? "") !== "needs_unlock")
+        return fingerLine(f, pin);
+    const h = f.max_age_h ?? 0;
+    return "Unlock once, then your finger fills" + (h > 0 ? " for up to " + h + " h." : ".");
 }

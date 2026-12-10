@@ -150,36 +150,15 @@ FocusScope {
                 }
             }
         }
-        Row {
+        FingerCheck {
             visible: root.fingerFirst
             width: parent.width
-            spacing: Look.space.lg
-
-            FingerDisc {
-                anchors.verticalCenter: parent.verticalCenter
-                size: VaultLook.fingerDiscSmall
-                mode: root.finger?.state ?? "waiting"
-            }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - VaultLook.fingerDiscSmall - Look.space.lg
-                spacing: Look.space.xs
-
-                Label {
-                    width: parent.width
-                    role: "bodyStrong"
-                    wrapMode: Text.Wrap
-                    color: root.finger?.state === "no_match" ? Theme.error : root.finger?.state === "matched" ? Theme.green : Theme.onSurface
-                    text: [S.fingerTitle(root.finger, "continue"), S.fingerTries(root.finger)].filter(s => s).join(" · ")
-                }
-                SheetLink {
-                    visible: root.finger?.state !== "matched"
-                    text: verify.pin ? "Use PIN" : "Use master password"
-                    onClicked: {
-                        root.typing = true;
-                        root.focusInput();
-                    }
-                }
+            finger: root.finger
+            verb: "continue"
+            link: verify.pin ? "Use PIN" : "Use master password"
+            onTypeChosen: {
+                root.typing = true;
+                root.focusInput();
             }
         }
         SheetInfo {

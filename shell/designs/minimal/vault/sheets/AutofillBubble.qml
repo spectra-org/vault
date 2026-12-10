@@ -5,6 +5,7 @@ import "../../../../core"
 import "../../blocks"
 import "../.."
 import ".."
+import "../../../../modules/vault/sheets.js" as S
 
 // The autofill bubble: under the
 // focused login field, its notch pointing at it. The logins for the window
@@ -18,7 +19,12 @@ import ".."
 // hint: the page's own passkey button starts it). A click answers; with
 // the keyboard (the fill key) ↑/↓, Enter, Esc. Once per app a quiet line
 // "Only <account> in <app>?" (114, `suggest`) under it. A search pick not
-// for this page asks first (`confirm`, AutofillConfirm).
+// for this page asks first (`confirm`, AutofillConfirm). The inline unlock
+// with the finger (FV2, decision 171): while the service's reader listens
+// it is the small print ("Touch the reader to fill", "Use PIN" to type; a
+// key with the keyboard switches too); the service opens the account on a
+// match and the logins follow. No key held: one line says an unlock comes
+// first.
 //   sheet: the service's `autofill` sheet; busy: an answer is on its way
 //   notchX: the notch's x (the field's left edge, in the bubble); up: the
 //   bubble sits above the field (the notch at its foot)
@@ -38,6 +44,11 @@ FocusScope {
     readonly property var choices: sheet?.choices ?? []
     readonly property bool codeStep: sheet?.code !== undefined && sheet?.code !== null
     readonly property bool locked: (sheet?.locked ?? "") !== ""
+    readonly property var finger: locked ? sheet?.finger ?? null : null
+    // Typing chosen over the finger.
+    property bool typing: false
+    readonly property bool fingerFirst: S.fingerLive(finger) && (!typing || finger.state === "matched")
+    onLockedChanged: typing = false
     // Locked accounts: one quiet "Unlock <name>…" row each.
     readonly property var unlocks: locked || codeStep ? [] : sheet?.unlock ?? []
     // "Other logins…" picked: every match, and a search over every login.
@@ -110,6 +121,12 @@ FocusScope {
     function fill(s: string): void {
         (password ? secretField.input : pins.input).text = s;
     }
+    // From the finger to typing: the PIN (`pin`) or the master password.
+    function typeInstead(pin: bool): void {
+        password = !(pin && (sheet?.pin ?? false));
+        typing = true;
+        (password ? secretField : pins).forceActiveFocus();
+    }
     function unlock(): void {
         const s = password ? secretField.take() : pins.take();
         if (s !== "")
@@ -129,6 +146,10 @@ FocusScope {
             answered({
                 ok: false
             });
+        } else if (fingerFirst && e.text !== "" && e.text.trim() !== "") {
+            // The key that switched goes in.
+            typeInstead((sheet?.pin ?? false) && /^[0-9]$/.test(e.text));
+            (password ? secretField.input : pins.input).text += e.text;
         } else if (locked) {
             return;
         } else if (e.key === Qt.Key_Down) {
@@ -209,7 +230,17 @@ FocusScope {
                 width: col.width
                 spacing: Look.space.sm
 
+                FingerCheck {
+                    visible: root.fingerFirst
+                    x: Look.space.sm
+                    width: col.width - 2 * Look.space.sm
+                    finger: root.finger
+                    verb: "fill"
+                    link: root.sheet?.pin ?? false ? "Use PIN" : "Use master password"
+                    onTypeChosen: root.typeInstead(true)
+                }
                 Label {
+                    visible: !root.fingerFirst
                     x: Look.space.sm
                     role: "bodySmall"
                     color: Theme.onSurfaceVariant
@@ -217,7 +248,7 @@ FocusScope {
                 }
                 PinBoxes {
                     id: pins
-                    visible: !root.password && (root.sheet?.pin ?? false)
+                    visible: !root.fingerFirst && !root.password && (root.sheet?.pin ?? false)
                     x: Look.space.sm
                     focus: visible && root.locked
                     error: (root.sheet?.error ?? "") !== ""
@@ -225,7 +256,7 @@ FocusScope {
                 }
                 SecretField {
                     id: secretField
-                    visible: root.password || !(root.sheet?.pin ?? false)
+                    visible: !root.fingerFirst && (root.password || !(root.sheet?.pin ?? false))
                     width: col.width
                     placeholder: "Master password"
                     focus: visible && root.locked
@@ -241,8 +272,17 @@ FocusScope {
                     wrapMode: Text.Wrap
                     text: root.sheet?.error ?? ""
                 }
+                Label {
+                    visible: text !== ""
+                    x: Look.space.sm
+                    width: col.width - 2 * Look.space.sm
+                    role: "bodySmall"
+                    color: Theme.onSurfaceVariant
+                    wrapMode: Text.Wrap
+                    text: root.fingerFirst ? "" : S.fingerShort(root.finger, !root.password && (root.sheet?.pin ?? false))
+                }
                 ListRow {
-                    visible: root.sheet?.pin ?? false
+                    visible: !root.fingerFirst && (root.sheet?.pin ?? false)
                     width: col.width
                     implicitHeight: Look.control.md
                     radius: Look.radiusSmall
