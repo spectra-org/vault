@@ -3313,7 +3313,7 @@ dependencies = [
 [[package]]
 name = "spectra-accounts"
 version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+source = "git+file:///home/jesse/Projects/Private/spectra-org/kit?branch=try#19813b0d1e46e113aab1c7656672f92f11f3e672"
 dependencies = [
  "serde",
  "serde_json",
@@ -3333,7 +3333,7 @@ dependencies = [
 [[package]]
 name = "spectra-build"
 version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+source = "git+file:///home/jesse/Projects/Private/spectra-org/kit?branch=try#19813b0d1e46e113aab1c7656672f92f11f3e672"
 
 [[package]]
 name = "spectra-fido-helper"
@@ -3345,12 +3345,12 @@ dependencies = [
 [[package]]
 name = "spectra-macros"
 version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+source = "git+file:///home/jesse/Projects/Private/spectra-org/kit?branch=try#19813b0d1e46e113aab1c7656672f92f11f3e672"
 
 [[package]]
 name = "spectra-qsapp"
 version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+source = "git+file:///home/jesse/Projects/Private/spectra-org/kit?branch=try#19813b0d1e46e113aab1c7656672f92f11f3e672"
 dependencies = [
  "anyhow",
  "rustix",
@@ -3360,7 +3360,7 @@ dependencies = [
 [[package]]
 name = "spectra-rt"
 version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+source = "git+file:///home/jesse/Projects/Private/spectra-org/kit?branch=try#19813b0d1e46e113aab1c7656672f92f11f3e672"
 dependencies = [
  "event-listener",
  "parking",
@@ -3371,7 +3371,7 @@ dependencies = [
 [[package]]
 name = "spectra-secret"
 version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+source = "git+file:///home/jesse/Projects/Private/spectra-org/kit?branch=try#19813b0d1e46e113aab1c7656672f92f11f3e672"
 dependencies = [
  "oo7",
  "spectra-rt",
@@ -3381,7 +3381,7 @@ dependencies = [
 [[package]]
 name = "spectra-servicekit"
 version = "0.3.0"
-source = "git+https://github.com/spectra-org/kit?tag=v0.3.0#07c319991b331d5310abb2fbde07c07239b5d0bf"
+source = "git+file:///home/jesse/Projects/Private/spectra-org/kit?branch=try#19813b0d1e46e113aab1c7656672f92f11f3e672"
 dependencies = [
  "anyhow",
  "rustix",
