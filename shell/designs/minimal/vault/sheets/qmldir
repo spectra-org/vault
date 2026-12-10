@@ -30,3 +30,4 @@ FingerNote FingerNote.qml
 SheetLink SheetLink.qml
 SheetInfo SheetInfo.qml
 FingerCheck FingerCheck.qml
+AutofillUnlock AutofillUnlock.qml
