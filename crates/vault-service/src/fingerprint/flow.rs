@@ -48,6 +48,30 @@ async fn next(run: &mut Option<Run>) -> Event {
     std::future::pending().await
 }
 
+/// The finger on a passkey sheet (PK1, PN1 with `verify`): the accounts a
+/// finger may verify (a key held: an interactive unlock came first), what
+/// the sheet shows, the reader run and whether the service saw a match.
+#[derive(Default)]
+pub struct Verifier {
+    pub accounts: Vec<String>,
+    pub finger: Option<Finger>,
+    pub run: Option<Run>,
+    pub matched: bool,
+}
+
+impl Verifier {
+    /// A "fingerprint" answer verifies `account` only after the service's
+    /// own match, and only for an account it may verify.
+    pub fn verifies(&self, account: &str) -> bool {
+        self.matched && self.accounts.iter().any(|a| a == account)
+    }
+
+    /// The run ends (the reader released).
+    pub fn stop(&mut self) {
+        self.run = None;
+    }
+}
+
 /// How a wait for a sheet's answer ended.
 pub enum Waited {
     Answer(Answer),
@@ -101,6 +125,36 @@ impl Core {
         v.sort();
         v.dedup();
         v
+    }
+
+    /// The finger for a passkey sheet over `accounts` (none without
+    /// `verify`, or with fingerprint unlock off, or no key held).
+    pub fn finger_verifier(&self, accounts: &[String], verify: bool) -> Verifier {
+        if !verify {
+            return Verifier::default();
+        }
+        let accounts = self.finger_accounts(accounts);
+        if accounts.is_empty() {
+            return Verifier::default();
+        }
+        let tries_left = {
+            let held = self.fingers.lock().unwrap();
+            accounts
+                .iter()
+                .map(|a| held.tries_left(a))
+                .min()
+                .unwrap_or(0)
+        };
+        Verifier {
+            finger: Some(Finger {
+                state: FingerState::Waiting,
+                tries_left,
+                ..Default::default()
+            }),
+            run: Some(Run::start(&self.deps.reader)),
+            accounts,
+            matched: false,
+        }
     }
 
     /// Counts one event against `accounts` and changes `f`.

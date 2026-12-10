@@ -63,13 +63,16 @@ async fn token(ask: &mut Ask, pin: &PinRef, req: &ClientPin) -> Result<Vec<u8>, 
     Err(e)
 }
 
-/// No secret of an open account is known (opened from the keyring, or all
-/// locked): the unlock sheet once, so its secret becomes known.
+/// No secret of an open account is known (opened from the keyring or a
+/// finger, or all locked): the unlock sheet once, so its secret becomes
+/// known.
 async fn learn_a_secret(ask: &mut Ask) -> Result<(), CtapError> {
     let (open, locked) = ask.core.vault.lock().unwrap().open_and_locked();
     let Some(account) = open.first().cloned() else {
         let account = locked.first().ok_or(CtapError::PinNotSet)?.clone();
-        return ask.unlock(&account, REASON).await;
+        // Typed, never the finger: a finger opens it without the secret the
+        // PIN is compared with (and the PIN would count as wrong).
+        return ask.unlock_typed(&account, REASON).await;
     };
     let info: AccountInfo = ask
         .core

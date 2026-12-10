@@ -10,7 +10,7 @@ use spectra_vault_core::protocol::Method;
 use spectra_vault_core::sheet::{Answer, Finger, Sheet};
 use spectra_vault_fido::CtapError;
 
-use crate::fingerprint::flow::{Run, Waited};
+use crate::fingerprint::flow::{Verifier, Waited};
 use crate::secret::Secret;
 use crate::service::Core;
 use crate::service::sheets::WAIT;
@@ -49,31 +49,29 @@ impl Ask {
         }
     }
 
-    /// `sheet` with the finger (PK1 with `verify`): shows `show(finger)`
-    /// while `run` goes on; a match sets `matched` and shows it, and the
-    /// sheet answers with `method` "fingerprint". Cancellable like `sheet`.
+    /// `sheet` with the finger (PK1, PN1 with `verify`): shows
+    /// `show(finger)` while the reader runs; a match is kept in `v` and
+    /// shown, and the sheet answers with `method` "fingerprint".
+    /// Cancellable like `sheet`.
     pub async fn sheet_finger(
         &mut self,
         show: &(dyn Fn(&Option<Finger>) -> Sheet + Sync),
-        run: &mut Option<Run>,
-        accounts: &[String],
-        finger: &mut Option<Finger>,
-        matched: &mut bool,
+        v: &mut Verifier,
     ) -> Result<Answer, CtapError> {
         let core = self.core.clone();
         let id = self.id;
         let mut rx = core
-            .post_sheet(id, show(finger))
+            .post_sheet(id, show(&v.finger))
             .await
             .ok_or(CtapError::OperationDenied)?;
         loop {
             spectra_rt::select! {
-                w = core.wait_with_finger(id, &mut rx, run, accounts, finger, show, WAIT) => match w {
+                w = core.wait_with_finger(id, &mut rx, &mut v.run, &v.accounts, &mut v.finger, show, WAIT) => match w {
                     Waited::Answer(a) => return Ok(a),
                     Waited::None => return Err(CtapError::OperationDenied),
                     Waited::Matched => {
-                        *matched = true;
-                        core.sheet_update(id, show(finger));
+                        v.matched = true;
+                        core.sheet_update(id, show(&v.finger));
                     }
                 },
                 () = self.cancelled() => return Err(CtapError::KeepaliveCancel),
@@ -90,6 +88,37 @@ impl Ask {
                 CtapError::OperationDenied
             }),
             () = self.cancelled() => Err(CtapError::KeepaliveCancel),
+        }
+    }
+
+    /// The unlock sheet for `account` without the finger (TW1: the typed
+    /// secret is what the security key's PIN is compared with).
+    pub async fn unlock_typed(&mut self, account: &str, reason: &str) -> Result<(), CtapError> {
+        let core = self.core.clone();
+        spectra_rt::select! {
+            r = core.unlock_with_sheet_typed(account, reason) => r.map_err(|e| {
+                eprintln!("vault: passkeys: {account} stayed locked ({e:#})");
+                CtapError::OperationDenied
+            }),
+            () = self.cancelled() => Err(CtapError::KeepaliveCancel),
+        }
+    }
+
+    /// `verify = "always"`: the answer verifies `account` (a typed secret
+    /// that opens it, or a finger the service itself saw match); else the
+    /// sheet's error.
+    pub async fn checked(&self, v: &Verifier, account: &str, a: &Answer) -> Result<(), String> {
+        if a.method == Method::Fingerprint {
+            return if v.verifies(account) {
+                Ok(())
+            } else {
+                Err(format!("use the PIN or password for {account}"))
+            };
+        }
+        if self.verified(account, a).await {
+            Ok(())
+        } else {
+            Err("wrong PIN or password".into())
         }
     }
 

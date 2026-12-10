@@ -22,6 +22,7 @@ pub mod cross;
 pub mod direct;
 pub mod field;
 pub mod fill;
+mod finger;
 pub mod follow;
 pub mod hypr;
 pub mod log;
@@ -31,6 +32,7 @@ mod page_fill;
 mod pending;
 pub mod rules;
 pub mod sheet;
+mod state;
 mod target;
 pub mod window;
 
@@ -126,6 +128,8 @@ pub(crate) mod bubble_tests;
 mod cross_tests;
 #[cfg(test)]
 mod fallback_tests;
+#[cfg(test)]
+mod finger_tests;
 #[cfg(test)]
 mod follow_tests;
 #[cfg(test)]

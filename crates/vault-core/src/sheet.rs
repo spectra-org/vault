@@ -75,6 +75,9 @@ pub enum Sheet {
         verify: bool,
         #[serde(default)]
         error: String,
+        /// With `verify`: a finger verifies too, as on PK1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finger: Option<Finger>,
     },
     /// SS1: the SSH agent wants a key.
     Ssh {
@@ -169,6 +172,10 @@ pub enum Sheet {
         /// `cross_remember:<id>`; `ok` false cancels.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         confirm: Option<Box<CrossFill>>,
+        /// The inline unlock with the finger (FV2): None while fingerprint
+        /// unlock is off; the service opens `locked` on a match.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finger: Option<Box<Finger>>,
     },
     /// SV1 (115): a sign-in the browser extension caught. `update` names
     /// the login whose password changed ("Update password?"); else a new

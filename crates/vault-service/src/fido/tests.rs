@@ -395,7 +395,7 @@ async fn register_sign_in_exclude_cancel_and_relock() {
 }
 
 /// getKeyAgreement + getPINToken (protocol 2) with `pin`; the token on success.
-async fn pin_token(host: &Arc<Host>, pin: &[u8]) -> (u8, Vec<u8>) {
+pub(super) async fn pin_token(host: &Arc<Host>, pin: &[u8]) -> (u8, Vec<u8>) {
     let (st, body, _) = ctap(
         host,
         command::CLIENT_PIN,

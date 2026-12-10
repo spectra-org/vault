@@ -98,6 +98,7 @@ mod tests {
             all: Vec::new(),
             suggest: String::new(),
             confirm: None,
+            finger: None,
         };
         let o = offers(&s);
         assert_eq!(o, "0 logins, 4 more under Other logins…, unlock personal");

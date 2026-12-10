@@ -85,6 +85,24 @@ pub(crate) async fn rig_with(
     focused: Focused,
     accounts: &[FakeAccount<'_>],
 ) -> Rig {
+    rig_reader(
+        toml,
+        class,
+        focused,
+        accounts,
+        Arc::new(crate::fingerprint::NoReader),
+    )
+    .await
+}
+
+/// `rig_with` and the fingerprint reader `reader`.
+pub(crate) async fn rig_reader(
+    toml: &str,
+    class: &str,
+    focused: Focused,
+    accounts: &[FakeAccount<'_>],
+    reader: Arc<dyn crate::fingerprint::Reader>,
+) -> Rig {
     let store = Arc::new(MemStore::default());
     let mut provider = FakeProvider::default();
     for (name, items, _) in accounts {
@@ -120,7 +138,7 @@ pub(crate) async fn rig_with(
             focus: Arc::new(At("0xabc")),
             keyring: Arc::new(spectra_secret::FakeStore::default()),
             sheets_app: Arc::new(crate::service::sheets::NoSheetsApp),
-            reader: Arc::new(crate::fingerprint::NoReader),
+            reader,
         },
     );
     *core.fill_ports.lock().unwrap() = Ports {

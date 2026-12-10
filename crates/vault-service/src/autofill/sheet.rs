@@ -1,9 +1,9 @@
 //! What the autofill bubble shows for a target (AF1): the open accounts'
 //! matches as soon as one account is open, a quiet "Unlock <name>…" row
 //! per locked account (never waiting for all of them), the inline unlock
-//! of one account when asked (or when it is the only one and locked),
-//! "Other logins…" expanded in place (every match and a search over every
-//! login), the code step.
+//! of one account when asked (or when it is the only one and locked; with
+//! the finger while a key is held, 171), "Other logins…" expanded in place
+//! (every match and a search over every login), the code step.
 
 use spectra_vault_core::model::Status;
 use spectra_vault_core::sheet::{CrossFill, LockedAccount, Sheet};
@@ -110,6 +110,12 @@ impl Core {
         let private = self.private();
         let cfg = self.cfg();
         let locked_now = self.autofill_locked(&t.window.class);
+        // The finger each locked account would offer (asked before the
+        // vault is held: `finger_offer` takes the held keys).
+        let offers: Vec<_> = locked_now
+            .iter()
+            .map(|a| (a.name.clone(), self.finger_offer(&a.name)))
+            .collect();
         let suggest = self.autofill_suggest(t);
         let bound = self.autofill.lock().unwrap().bound_key.clone();
         let v = self.vault.lock().unwrap();
@@ -141,6 +147,7 @@ impl Core {
             all: Vec::new(),
             suggest: String::new(),
             confirm: None,
+            finger: None,
         };
         let Sheet::Autofill {
             choices,
@@ -156,6 +163,7 @@ impl Core {
             all,
             suggest: suggested,
             confirm,
+            finger,
             ..
         } = &mut s
         else {
@@ -195,6 +203,11 @@ impl Core {
         if let Some(a) = asked {
             *locked = a.name.clone();
             *pin = a.pin;
+            *finger = offers
+                .into_iter()
+                .find(|(n, _)| *n == a.name)
+                .and_then(|(_, f)| f)
+                .map(Box::new);
             return Some(s);
         }
         *unlock = locked_now;

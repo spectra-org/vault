@@ -1,10 +1,11 @@
-//! authenticatorMakeCredential (105 phase 3): the save sheet (PN1) picks an
+//! authenticatorMakeCredential (105 phase 3): the save sheet (PN1; with
+//! `verify` the PIN, master password or a finger, 171) picks an
 //! existing login for the RP or a new login in an open account; the new
 //! key is written to the server before the reply goes out, so a site never
 //! holds a passkey the vault lost.
 
 use spectra_vault_core::config::Verify;
-use spectra_vault_core::sheet::Sheet;
+use spectra_vault_core::sheet::{Finger, Sheet};
 use spectra_vault_fido::cred::{credential_id_string, key_to_b64url};
 use spectra_vault_fido::ctap2::MakeCredential;
 use spectra_vault_fido::{Authenticator, CtapError, NewCred};
@@ -63,6 +64,7 @@ async fn flow(ask: &mut Ask, req: &MakeCredential, pin: &PinRef) -> Result<Vec<u
                     accounts: Vec::new(),
                     verify: false,
                     error: "A passkey for this site is already in the vault".into(),
+                    finger: None,
                 })
                 .await?;
         }
@@ -71,18 +73,21 @@ async fn flow(ask: &mut Ask, req: &MakeCredential, pin: &PinRef) -> Result<Vec<u
     let (open, _) = ask.core.vault.lock().unwrap().open_and_locked();
     let targets = ask.core.vault.lock().unwrap().save_targets(&rp);
     let verify = ask.core.cfg().passkeys.verify == Verify::Always;
+    // A finger verifies for the open accounts whose key is held (171).
+    let mut fv = ask.core.finger_verifier(&open, verify);
     let mut error = String::new();
     for _ in 0..TRIES {
-        let a = ask
-            .sheet(Sheet::PasskeySave {
-                rp: rp.clone(),
-                user: req.user.name.clone().unwrap_or_default(),
-                targets: targets.clone(),
-                accounts: open.clone(),
-                verify,
-                error: std::mem::take(&mut error),
-            })
-            .await?;
+        let err = std::mem::take(&mut error);
+        let show = |f: &Option<Finger>| Sheet::PasskeySave {
+            rp: rp.clone(),
+            user: req.user.name.clone().unwrap_or_default(),
+            targets: targets.clone(),
+            accounts: open.clone(),
+            verify,
+            error: err.clone(),
+            finger: f.clone(),
+        };
+        let a = ask.sheet_finger(&show, &mut fv).await?;
         if !a.ok {
             return Err(CtapError::OperationDenied);
         }
@@ -99,10 +104,11 @@ async fn flow(ask: &mut Ask, req: &MakeCredential, pin: &PinRef) -> Result<Vec<u
                 }
             },
         };
-        if verify && !ask.verified(&account, &a).await {
-            error = "wrong PIN or password".into();
+        if verify && let Err(e) = ask.checked(&fv, &account, &a).await {
+            error = e;
             continue;
         }
+        fv.stop();
         let cred = NewCred::generate(true);
         let reply = Authenticator::make_credential(req, &cred, true)?;
         let passkey = Passkey {

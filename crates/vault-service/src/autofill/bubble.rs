@@ -19,13 +19,13 @@ use spectra_vault_core::sheet::{Answer, Sheet};
 
 use super::atspi::watch::Event;
 use super::classify::LoginField;
-use super::direct::Filled;
+use super::finger::{BubbleRun, Got};
 use super::log;
 use super::sheet::{View, asks_unlock};
+pub use super::state::State;
 use super::window::Window;
 use crate::secret::Secret;
 use crate::service::Core;
-use crate::service::sheets::WAIT;
 
 /// A blur hides the bubble after this, unless another field took the focus.
 const BLUR: Duration = Duration::from_millis(250);
@@ -54,68 +54,6 @@ pub struct Target {
     pub at: Instant,
 }
 
-#[derive(Default)]
-pub struct State {
-    /// The bubble showing: its sheet id and target.
-    pub shown: Option<(u64, Target)>,
-    /// The bubble showing has the keyboard (the fill key).
-    pub keyboard: bool,
-    /// The last login field that had the focus (the fill key uses it).
-    pub last: Option<Target>,
-    /// The last fill (the code step).
-    pub filled: Option<Filled>,
-    /// Bumped by every event (a blur's delayed hide checks it).
-    pub generation: u64,
-    /// The bubble showing has the keyboard or asks for an unlock: only an
-    /// answer, Esc or another login field ends it (its own fields and the
-    /// app's blur do not).
-    pub sticky: bool,
-    /// Answered here: (window address, page host); no bubble on focus
-    /// until the focus moves to another object.
-    pub suppressed: Option<(String, Option<String>)>,
-    /// What the bubble shows besides the logins (expanded, an unlock).
-    pub view: View,
-    /// The bubble's own unlock runs (its answer draws the next sheet).
-    pub unlocking: bool,
-    /// The vault types until then: focus moves are its own.
-    pub quiet_until: Option<Instant>,
-    /// The object with the focus now (any app; None after its blur).
-    pub focus: Option<(String, String)>,
-    /// The bubble was hidden because its window lost the focus or was
-    /// hidden: it comes back with the window (`follow`).
-    pub away: bool,
-    /// Spectra layers holding the keyboard now (`hypr::Change::Grab`):
-    /// while any is open no bubble shows.
-    pub grabs: u32,
-    /// The bubble's one-time "Only <account> here?" (114): its field
-    /// object and the account.
-    pub suggest: Option<((String, String), String)>,
-    /// The fill key as bound in Hyprland (`binds`), for the hint.
-    pub bound_key: Option<String>,
-    /// The focused field waiting to be tried again (`pending`): its try's
-    /// number and object.
-    pub pending: Option<(u64, (String, String))>,
-    /// Numbers the waits (`pending`).
-    pub pending_seq: u64,
-}
-
-impl State {
-    pub(super) fn quiet(&self) -> bool {
-        self.quiet_until.is_some_and(|q| Instant::now() < q)
-    }
-
-    pub(super) fn suppresses(&self, t: &Target) -> bool {
-        self.suppressed
-            .as_ref()
-            .is_some_and(|(a, h)| *a == t.window.address && *h == t.host)
-    }
-
-    /// No bubble for `t` after an answer there.
-    pub fn suppress(&mut self, t: &Target) {
-        self.suppressed = Some((t.window.address.clone(), t.host.clone()));
-    }
-}
-
 /// Where the field is on the screen: the window's place plus the field's
 /// window coordinates. None when the app gave no size.
 pub fn field_rect(w: &Window, ext: (i32, i32, i32, i32)) -> Option<(i32, i32, i32, i32)> {
@@ -137,7 +75,7 @@ impl Drop for Typing<'_> {
     }
 }
 
-enum Next {
+pub(super) enum Next {
     Done,
     Again(Box<Sheet>),
 }
@@ -343,12 +281,20 @@ impl Core {
         let me = self.clone();
         spectra_rt::spawn(async move {
             let mut sheet = sheet;
-            while let Some(a) = me.ask_sheet(id, sheet, WAIT).await {
-                match me.autofill_answer(&t, a).await {
+            // The finger's reader, while the bubble offers it (`finger`).
+            let mut run = BubbleRun::default();
+            loop {
+                let next = match me.autofill_wait(id, &sheet, &mut run).await {
+                    Got::Answer(a) => me.autofill_answer(&t, a).await,
+                    Got::Matched(account) => me.autofill_finger(&t, &account).await,
+                    Got::None => break,
+                };
+                match next {
                     Next::Done => break,
                     Next::Again(s) => sheet = *s,
                 }
             }
+            drop(run);
             // Whatever ended it (an answer, the wait, a hide), the sheet
             // goes: no bubble outlives its ask.
             if me.autofill_current(id) {
@@ -390,7 +336,7 @@ impl Core {
     }
 
     /// The bubble again in `view` (an answer that keeps it open).
-    fn autofill_again(&self, t: &Target, view: View, error: String) -> Next {
+    pub(super) fn autofill_again(&self, t: &Target, view: View, error: String) -> Next {
         self.autofill.lock().unwrap().view = view.clone();
         match self.autofill_sheet(t, true, &view, error) {
             Some(s) => {

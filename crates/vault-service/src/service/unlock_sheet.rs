@@ -45,6 +45,21 @@ impl Core {
         account: Option<&str>,
         reason: &str,
     ) -> anyhow::Result<()> {
+        self.unlock_sheet(account, reason, true).await
+    }
+
+    /// VK1 without the finger: the secret must be typed (TW1 compares the
+    /// security key's PIN with it).
+    pub async fn unlock_with_sheet_typed(&self, account: &str, reason: &str) -> anyhow::Result<()> {
+        self.unlock_sheet(Some(account), reason, false).await
+    }
+
+    async fn unlock_sheet(
+        &self,
+        account: Option<&str>,
+        reason: &str,
+        finger: bool,
+    ) -> anyhow::Result<()> {
         let name = self.locked_account(account)?;
         let info = self
             .state
@@ -58,7 +73,11 @@ impl Core {
             return Ok(());
         }
         let id = self.sheet_id();
-        let mut finger = self.finger_offer(&name);
+        let mut finger = if finger {
+            self.finger_offer(&name)
+        } else {
+            None
+        };
         let mut run = finger
             .as_ref()
             .filter(|f| f.state == FingerState::Waiting)

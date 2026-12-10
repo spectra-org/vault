@@ -4,7 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The reader's state on an unlock (VK1) or passkey (PK1) sheet.
+/// The reader's state on an unlock (VK1), passkey (PK1, PN1) sheet or
+/// the autofill bubble's inline unlock.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FingerState {
