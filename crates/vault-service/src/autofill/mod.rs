@@ -30,6 +30,7 @@ pub mod matching;
 pub mod page;
 mod page_fill;
 mod pending;
+pub mod request;
 pub mod rules;
 pub mod sheet;
 mod state;

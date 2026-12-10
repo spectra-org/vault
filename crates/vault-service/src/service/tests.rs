@@ -241,6 +241,16 @@ async fn unlock_search_copy_privacy_lock_ssh_quit() {
     .await;
     assert!(until(&mut lines, r#""op":"copy""#).await.contains("failed"));
 
+    // VS1 routed over the socket; a class not listed is refused before
+    // any window is looked at (no Hyprland here).
+    send(
+        &mut w,
+        r#"{"type":"fill_request","class":"kitty","url":"https://forge.test.local"}"#,
+    )
+    .await;
+    let l = until(&mut lines, r#""op":"fill_request""#).await;
+    assert!(l.contains("failed") && l.contains("request_classes"), "{l}");
+
     send(&mut w, r#"{"type":"quit"}"#).await;
     until(&mut lines, "\"type\":\"bye\"").await;
     assert!(done.await.unwrap());

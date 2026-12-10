@@ -10,6 +10,7 @@ mod browser;
 mod file;
 mod fill;
 mod passkeys;
+mod session;
 mod unlock;
 mod window;
 
@@ -18,6 +19,7 @@ pub use browser::Browser;
 pub use file::{Source, load, parse_spectra_toml, parse_vault_toml, source};
 pub use fill::Fill;
 pub use passkeys::{Passkeys, Verify};
+pub use session::Session;
 pub use unlock::{Fingerprint, Unlock};
 pub use window::{Close, Placement, Window};
 
@@ -197,6 +199,8 @@ pub struct Config {
     pub fill: Fill,
     /// `[browser]`: the Spectra browser extension (Firefox, Zen).
     pub browser: Browser,
+    /// `[session]`: the vault's part in the login session.
+    pub session: Session,
     /// Declared accounts: locked in the app, signed in there.
     pub accounts: Vec<accounts::AccountEntry>,
     /// The file sets `enable` (106 fix): without it, the installed app is on.

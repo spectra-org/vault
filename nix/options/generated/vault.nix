@@ -36,6 +36,8 @@ let
   d.Fill = t.submodule { options = {
     atspi = o.opt { type = t.bool; description = "Ask the accessibility bus (AT-SPI) about the focused field."; rust = true; };
     enable = o.opt { type = t.bool; description = "The Fill hotkey (`spectra:vault_fill`)."; rust = true; };
+    request = o.opt { type = t.bool; description = "Apps' \"Fill from vault\" buttons (`fill_request`): the vault's sheet\nopens for the app's server and types user name, Tab, password into\nthe app's window once you confirm (also with `[type] enable` off)."; rust = true; };
+    request_classes = o.opt { type = (t.listOf t.str); description = "The window classes whose apps may ask (exact, any case). Spectra's\napps run in Quickshell (`org.quickshell`)."; rust = [ "org.quickshell" ]; };
   }; };
   d.Fingerprint = t.submodule { options = {
     enable = o.opt { type = t.bool; description = "A finger unlocks (also in the autofill bubble) and verifies passkey sign-ins and saves with `[passkeys] verify = \"always\"`."; rust = false; };
@@ -59,6 +61,9 @@ let
   }; };
   d.Placement = t.enum [ "float" "tile" "rules" ];
   d.Privacy = t.enum [ "shown" "hidden" ];
+  d.Session = t.submodule { options = {
+    signed_in_target = o.opt { type = t.bool; description = "Start the systemd user target `spectra-signed-in.target` on the\nfirst unlock of a session, so apps behind it (`WantedBy` it) start\nonce you're signed in. Nothing happens without a systemd user manager."; rust = true; };
+  }; };
   d.Show = t.enum [ "focus" "key" ];
   d.Ssh = t.submodule { options = {
     ask = o.opt { type = d.SshAsk; description = "Where the question shows.\n\n- `sheet`: The vault's own sheet (the sheets app) on the focused monitor; \"Allow for this session\" lasts until the vault locks.\n- `shell`: A card in Spectra's shell; \"10 min\" remembers a key that long."; rust = "sheet"; };
@@ -97,6 +102,7 @@ in
   lock = o.opt { type = d.Lock; description = "`[lock]`: when the vault locks itself."; };
   modes = o.opt { type = d.Modes; description = "`[modes]`: what shows in modes (sharing)."; };
   passkeys = o.opt { type = d.Passkeys; description = "`[passkeys]`: passkeys through the FIDO helper."; };
+  session = o.opt { type = d.Session; description = "`[session]`: the vault's part in the login session."; };
   ssh = o.opt { type = d.Ssh; description = "`[ssh]`: the SSH agent."; };
   sync = o.opt { type = d.Sync; description = "`[sync]`: syncing with the server."; };
   type = o.opt { type = d.Typing; description = "`[type]`: typing into the focused window."; };

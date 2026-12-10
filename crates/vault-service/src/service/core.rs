@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use anyhow::anyhow;
 use spectra_rt::sync::{broadcast, mpsc::UnboundedSender, oneshot, watch};
@@ -75,6 +75,10 @@ pub struct Core {
     pub browsers: crate::browser::Browsers,
     /// The user keys held for a finger unlock (`[unlock.fingerprint]`).
     pub fingers: Mutex<crate::fingerprint::HeldKeys>,
+    /// `spectra-signed-in.target`, started on the first unlock (AS1).
+    pub signed_in: crate::session::SignedIn,
+    /// Apps' `fill_request`s: one at a time, not too often (VS1).
+    pub requests: crate::autofill::request::Requests,
 }
 
 /// LEFT(SHA-256(secret), 16): CTAP's pinHash.
@@ -138,6 +142,8 @@ impl Core {
             autofill: Mutex::default(),
             browsers: Default::default(),
             fingers: Mutex::default(),
+            signed_in: Default::default(),
+            requests: Default::default(),
         });
         core.publish();
         core
@@ -386,6 +392,8 @@ impl Core {
                 Ok(note) => done("fill", note),
                 Err(e) => failed("fill", format!("{e:#}")),
             },
+            // Only over the socket, which knows the asker (`clients`).
+            ClientMsg::FillRequest { .. } => failed("fill_request", "the asker can't be told"),
             // Only from a browser session (`clients` routes them there).
             ClientMsg::BrowserFocus { .. }
             | ClientMsg::BrowserBlur { .. }
@@ -469,38 +477,9 @@ impl Core {
             eprintln!("vault: keyring: {e}");
         }
         self.touch();
+        self.signed_in();
         eprintln!("vault: {account} unlocked");
         self.publish();
         Ok(())
-    }
-
-    /// Once a second: idle lock and periodic syncs.
-    pub async fn tick(self: &Arc<Self>) {
-        let cfg = self.cfg();
-        self.finger_tick();
-        let open = self.vault.lock().unwrap().any_open();
-        if open
-            && self
-                .idle
-                .lock()
-                .unwrap()
-                .expired(cfg.lock.idle_min, Instant::now())
-        {
-            self.lock(None, "idle");
-            return;
-        }
-        let every = Duration::from_secs(u64::from(cfg.sync.refresh_min) * 60);
-        let due: Vec<String> = {
-            let v = self.vault.lock().unwrap();
-            let at = self.synced_at.lock().unwrap();
-            v.names()
-                .into_iter()
-                .filter(|n| v.is_open(n) && at.get(n).is_none_or(|t| t.elapsed() >= every))
-                .collect()
-        };
-        for n in due {
-            let me = self.clone();
-            spectra_rt::spawn(async move { me.sync(&n).await });
-        }
     }
 }

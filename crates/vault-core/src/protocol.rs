@@ -118,6 +118,19 @@ pub enum ClientMsg {
     /// field itself, asks with the WL1 sheet, then types or copies.
     /// Answered `done` (op "fill", a note) or `failed`.
     Fill,
+    /// An app's sign-in form asks to be filled (VS1, 173): the vault opens
+    /// its WL1 sheet searched for `url`'s host and, once confirmed there,
+    /// types user name, Tab, password into the focused window, which must be
+    /// of `class` (one of `[fill] request_classes`) and belong to the asking
+    /// process (the socket peer or its parent). No secret comes back:
+    /// answered `done` (op "fill_request", a note) or `failed`.
+    FillRequest {
+        class: String,
+        url: String,
+        /// The app's name for the sheet ("Music"); none: from `class`.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        app: String,
+    },
     /// Show the vault's own unlock sheet (VK1) for `account` (none: the
     /// first locked one); the shell never sees the password. Answered
     /// `done` (op "unlock") once unlocked, or `failed` (cancelled).
@@ -518,6 +531,19 @@ mod tests {
                 account: "work".into(),
                 app: "zen-work".into(),
                 on: true
+            }
+        );
+        let m: ClientMsg = serde_json::from_str(
+            r#"{"type":"fill_request","class":"org.quickshell","url":"https://music.example.org","app":"Music"}"#,
+        )
+        .unwrap();
+        assert!(!m.is_secret());
+        assert_eq!(
+            m,
+            ClientMsg::FillRequest {
+                class: "org.quickshell".into(),
+                url: "https://music.example.org".into(),
+                app: "Music".into()
             }
         );
         assert!(serde_json::from_str::<ClientMsg>(r#"{"type":"dance"}"#).is_err());

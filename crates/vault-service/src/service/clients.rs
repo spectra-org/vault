@@ -105,6 +105,18 @@ async fn client(s: UnixStream, ctx: Arc<Ctx>) {
                                 }
                             }
                             Ok(m) if m.is_browser() => eprintln!("vault: browser messages come only from a browser session"),
+                            // VS1: the asking process decides where it may type.
+                            Ok(ClientMsg::FillRequest { class, url, app }) => {
+                                let peer = peer_pid(&w);
+                                let (core, r) = (ctx.core.clone(), rtx.clone());
+                                spectra_rt::spawn(async move {
+                                    let out = match core.fill_request(peer, &class, &url, &app).await {
+                                        Ok(note) => ServerMsg::Done { op: "fill_request".into(), note },
+                                        Err(e) => ServerMsg::Failed { op: "fill_request".into(), error: format!("{e:#}") },
+                                    };
+                                    let _ = r.send(out);
+                                });
+                            }
                             Ok(m) => {
                                 if let ClientMsg::Hello { client, addon } = &m
                                     && who.is_empty()
@@ -191,4 +203,11 @@ async fn client(s: UnixStream, ctx: Arc<Ctx>) {
         spectra_rt::spawn(async move { core.sheets_left().await });
     }
     ctx.clients.fetch_sub(1, Ordering::Relaxed);
+}
+
+/// The socket peer's pid (`SO_PEERCRED`).
+fn peer_pid(s: &UnixStream) -> Option<u32> {
+    use std::os::fd::AsFd;
+    let c = rustix::net::sockopt::socket_peercred(s.as_fd()).ok()?;
+    Some(c.pid.as_raw_nonzero().get() as u32)
 }

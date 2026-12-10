@@ -53,7 +53,8 @@ pub struct Opts {
     pub source: Box<dyn Fn() -> Source + Send>,
     pub shutdown: Pin<Box<dyn Future<Output = ()>>>,
     /// The real session: watch logind for suspend and the accessibility bus
-    /// (autofill); off in tests (no system bus, never the real session bus).
+    /// (autofill), start the signed-in target (systemd); off in tests (no
+    /// system bus, never the real session bus or user manager).
     pub session: bool,
 }
 
@@ -113,6 +114,9 @@ pub async fn serve(mut o: Opts) -> anyhow::Result<()> {
     let core = Core::new(vault, cfg.clone(), o.deps);
     core.accounts.set_source(&src);
     core.publish();
+    if o.session {
+        core.signed_in.set(Arc::new(crate::session::Systemd));
+    }
     if o.session
         && let Some(d) = spectra_vault_core::paths::state_dir(&spectra_vault_core::paths::env)
     {

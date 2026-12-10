@@ -274,6 +274,7 @@ impl Core {
         let session = blocking(move || provider.unlock(&rec, Proof::UserKey(&key))).await??;
         self.vault.lock().unwrap().opened(account, session)?;
         self.touch();
+        self.signed_in();
         eprintln!("vault: {account} unlocked (fingerprint)");
         self.publish();
         Ok(())

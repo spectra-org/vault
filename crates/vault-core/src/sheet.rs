@@ -101,6 +101,13 @@ pub enum Sheet {
         password_field: bool,
         #[serde(default)]
         choices: Vec<ItemRow>,
+        /// The search the sheet opens with (a `fill_request`: the host).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        query: String,
+        /// Asked by the app itself (`fill_request`, VS1): `app` is its name,
+        /// and "type" types even with `[type] enable` off.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        request: bool,
     },
     /// AF1: the autofill bubble under the focused login field.
     /// Not modal: the sheets app shows it beside any other sheet, without

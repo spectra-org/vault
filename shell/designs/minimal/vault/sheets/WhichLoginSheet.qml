@@ -14,9 +14,11 @@ import "../../../../modules/vault/sheets.js" as S
 // keys and a hint line. Keys: Enter types (with [vault.type] enable; else
 // copies the password), Shift+Enter copies the password, Ctrl+Enter the
 // code, Ctrl+U the user name; ↑/↓ choose, Esc clears the search, then
-// cancels.
+// cancels. A `fill_request` (VS1, `request`): an app asked; it opens
+// searched for its server (`query`), types even with typing off, and says
+// where it types.
 //   sheet: {id, kind: "which_login", app, host, password_field, choices:
-//          [ItemRow]}
+//          [ItemRow], query, request}
 //   vault (colours, `typing`), busy
 //   answered(a): {ok, choice: "<row id>|type|password|username|totp"} or
 //          {ok: false}
@@ -29,7 +31,8 @@ FocusScope {
     readonly property var choices: sheet?.choices ?? []
     readonly property string query: search.text.trim().toLowerCase()
     readonly property var shown: query === "" ? choices : choices.filter(r => [r.name, r.subtitle, r.host].some(s => String(s ?? "").toLowerCase().includes(query)))
-    readonly property bool typing: vault?.typing === true
+    readonly property bool request: sheet?.request === true
+    readonly property bool typing: vault?.typing === true || request
     property int current: 0
     readonly property var chosen: shown[Math.max(0, Math.min(current, shown.length - 1))] ?? null
 
@@ -84,7 +87,10 @@ FocusScope {
         }
         event.accepted = true;
     }
-    Component.onCompleted: search.forceActiveFocus()
+    Component.onCompleted: {
+        search.text = sheet?.query ?? "";
+        search.forceActiveFocus();
+    }
 
     SheetCard {
         id: card
@@ -92,7 +98,7 @@ FocusScope {
 
         SheetHeader {
             icon: "password"
-            title: "Fill a login in " + root.appName(root.sheet?.app)
+            title: root.request ? "Fill for " + (root.sheet?.app ?? "") : "Fill a login in " + root.appName(root.sheet?.app)
             subtitle: root.sheet?.host ?? ""
         }
         Field {
@@ -141,18 +147,27 @@ FocusScope {
             color: Theme.onSurfaceVariant
             text: "No login matches “" + search.text.trim() + "”"
         }
+        SheetInfo {
+            width: parent.width
+            text: root.request ? "Types the user, Tab, the password into the " + (root.sheet?.app ?? "") + " window. Nothing is sent to " + (root.sheet?.app ?? "") + " over a socket." : ""
+        }
         Row {
             anchors.right: parent.right
             spacing: Look.space.sm
 
             SheetButton {
-                visible: root.chosen?.has_totp === true
+                visible: root.request && search.text !== ""
+                text: "Search all"
+                onClicked: search.text = ""
+            }
+            SheetButton {
+                visible: !root.request && root.chosen?.has_totp === true
                 text: "Copy code"
                 keys: "Ctrl ↵"
                 onClicked: root.act("totp")
             }
             SheetButton {
-                visible: root.chosen?.has_password === true
+                visible: !root.request && root.chosen?.has_password === true
                 kind: root.typing ? "tonal" : "filled"
                 text: "Copy password"
                 keys: root.typing ? "⇧ ↵" : "↵"
@@ -162,7 +177,7 @@ FocusScope {
                 visible: root.typing
                 kind: "filled"
                 icon: "keyboard"
-                text: "Type"
+                text: root.request ? "Fill" : "Type"
                 keys: "↵"
                 onClicked: root.act("type")
             }

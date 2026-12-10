@@ -17,6 +17,7 @@ pub mod output;
 pub mod scopes;
 pub mod secret;
 pub mod service;
+pub mod session;
 pub mod sheets_app;
 pub mod ssh;
 pub mod totp;

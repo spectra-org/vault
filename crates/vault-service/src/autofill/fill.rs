@@ -80,7 +80,7 @@ pub fn type_field(focused: &Focused, has_username: bool) -> Field {
     }
 }
 
-fn app_name(class: &str) -> String {
+pub(crate) fn app_name(class: &str) -> String {
     let s = class.rsplit('.').next().unwrap_or(class);
     let mut c = s.chars();
     c.next()
@@ -128,7 +128,23 @@ impl Core {
             (focused.host, focused.url) =
                 super::page::or_reported(&*page, win.pid, focused.host, focused.url);
         }
+        self.fill_window(win, focused, field_here, None).await
+    }
+
+    /// What a fill does once the window and its field are known: unlock
+    /// when needed, ask with WL1, then type or copy. `request`: asked by
+    /// the app itself (`fill_request`), its name for the sheet; it types
+    /// without `[type] enable` and never falls back.
+    pub(crate) async fn fill_window(
+        self: &Arc<Self>,
+        win: super::window::Window,
+        focused: Focused,
+        field_here: bool,
+        request: Option<&str>,
+    ) -> anyhow::Result<String> {
+        let cfg = self.cfg();
         let fallback = cfg.autofill.fallback;
+        let name = request.map_or_else(|| app_name(&win.class), str::to_string);
         // Only the accounts this app may see (114).
         let open = self.autofill_open_here(&win.class);
         // Locked and no field: no unlock just to find nothing to fill.
@@ -147,7 +163,7 @@ impl Core {
                 .map(|a| a.name)
                 .ok_or_else(|| anyhow!("no account to unlock for {}", win.class))?;
             super::log::line(format_args!("fill: {}: the unlock of {account}", win.class));
-            let why = format!("Fill into {}", app_name(&win.class));
+            let why = format!("Fill into {name}");
             self.unlock_with_sheet(Some(&account), &why).await?;
         }
         let private = self.private();
@@ -161,21 +177,29 @@ impl Core {
         };
         let choices = self.vault.lock().unwrap().fill_candidates(target, private);
         let matched = choices.iter().any(|r| r.matched);
-        if !matched && !field_here && fallback != Fallback::Picker {
+        if !matched && !field_here && fallback != Fallback::Picker && request.is_none() {
             return self.fill_fallback(fallback).await;
         }
         if choices.is_empty() {
             bail!("no login to fill");
         }
+        let host = if private {
+            String::new()
+        } else {
+            focused.host.clone().unwrap_or_default()
+        };
         let sheet = Sheet::WhichLogin {
-            app: win.class.clone(),
-            host: if private {
-                String::new()
+            app: request.map_or_else(|| win.class.clone(), str::to_string),
+            // Pre-searched by the server only when a login matches it.
+            query: if request.is_some() && matched {
+                host.clone()
             } else {
-                focused.host.clone().unwrap_or_default()
+                String::new()
             },
+            host,
             password_field: focused.password(),
             choices: choices.clone(),
+            request: request.is_some(),
         };
         let a = self
             .ask_once(sheet, WAIT)
@@ -190,6 +214,11 @@ impl Core {
             bail!("not one of the logins offered");
         };
         match action {
+            Action::Type if request.is_some() => {
+                let f = type_field(&focused, row.has_username);
+                self.type_into(id, f, win.address.clone(), false).await?;
+                Ok(format!("Filled into {name}"))
+            }
             Action::Type if cfg.typing.enable => {
                 let f = type_field(&focused, row.has_username);
                 self.type_(id, f, win.address.clone()).await?;
@@ -199,7 +228,7 @@ impl Core {
                     self.autofill_after_fill(&win, focused.host.clone(), id, row.has_totp)
                         .await;
                 }
-                Ok(format!("Filled into {}", app_name(&win.class)))
+                Ok(format!("Filled into {name}"))
             }
             Action::Type => self.copy(id, Field::Password).await,
             Action::Copy(f) => self.copy(id, f).await,

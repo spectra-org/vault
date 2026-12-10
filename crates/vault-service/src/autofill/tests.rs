@@ -212,6 +212,7 @@ async fn browser_password_field_types_the_password_only() {
         host,
         password_field,
         choices,
+        ..
     } = sheet.await.unwrap()
     else {
         panic!("WL1")
