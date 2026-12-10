@@ -82,6 +82,11 @@ pub fn type_field(focused: &Focused, has_username: bool) -> Field {
 
 pub(crate) fn app_name(class: &str) -> String {
     let s = class.rsplit('.').next().unwrap_or(class);
+    // Spectra's apps: `spectra-calendar` is "Calendar".
+    let s = s
+        .strip_prefix("spectra-")
+        .filter(|r| !r.is_empty())
+        .unwrap_or(s);
     let mut c = s.chars();
     c.next()
         .map(|f| f.to_uppercase().chain(c).collect())
@@ -289,6 +294,8 @@ mod tests {
         assert_eq!(type_field(&Focused::default(), false), Field::Password);
         assert_eq!(app_name("org.gnome.Forge"), "Forge");
         assert_eq!(app_name("firefox"), "Firefox");
+        assert_eq!(app_name("spectra-calendar"), "Calendar");
+        assert_eq!(app_name("spectra"), "Spectra");
         assert_eq!(app_name(""), "the app");
     }
 }

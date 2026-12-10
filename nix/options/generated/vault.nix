@@ -37,7 +37,7 @@ let
     atspi = o.opt { type = t.bool; description = "Ask the accessibility bus (AT-SPI) about the focused field."; rust = true; };
     enable = o.opt { type = t.bool; description = "The Fill hotkey (`spectra:vault_fill`)."; rust = true; };
     request = o.opt { type = t.bool; description = "Apps' \"Fill from vault\" buttons (`fill_request`): the vault's sheet\nopens for the app's server and types user name, Tab, password into\nthe app's window once you confirm (also with `[type] enable` off)."; rust = true; };
-    request_classes = o.opt { type = (t.listOf t.str); description = "The window classes whose apps may ask (exact, any case). Spectra's\napps run in Quickshell (`org.quickshell`)."; rust = [ "org.quickshell" ]; };
+    request_classes = o.opt { type = (t.listOf t.str); description = "The window classes whose apps may ask (any case); one ending in `*`\nis a prefix. `spectra-*`: each Spectra app's own class (its\n`//@ pragma AppId`, e.g. `spectra-calendar`); `spectra`: the shell's\nwindows. The asker must also be the focused window's process, and\nyou confirm in the sheet."; rust = [ "spectra" "spectra-*" ]; };
   }; };
   d.Fingerprint = t.submodule { options = {
     enable = o.opt { type = t.bool; description = "A finger unlocks (also in the autofill bubble) and verifies passkey sign-ins and saves with `[passkeys] verify = \"always\"`."; rust = false; };

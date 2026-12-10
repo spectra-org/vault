@@ -11,7 +11,7 @@ use super::{GAP, Requests, asked_by};
 use crate::autofill::field::Focused;
 use crate::autofill::tests::{ITEMS, answer, rig, rig_with};
 
-const QS: &str = "org.quickshell";
+const QS: &str = "spectra-calendar";
 const URL: &str = "https://login.example.org/index.php?x=1";
 
 #[spectra_rt::test]
@@ -65,7 +65,7 @@ async fn no_matching_login_opens_unsearched_and_enter_is_never_pressed() {
         panic!("WL1")
     };
     assert_eq!(query, "", "every login when none matches");
-    assert_eq!(app, "Quickshell", "no name: from the class");
+    assert_eq!(app, "Calendar", "no name: from the class");
     assert_eq!(*r.keys.0.lock().unwrap(), ["carol", "<Tab>", "pw-other"]);
 }
 

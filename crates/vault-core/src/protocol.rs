@@ -534,14 +534,14 @@ mod tests {
             }
         );
         let m: ClientMsg = serde_json::from_str(
-            r#"{"type":"fill_request","class":"org.quickshell","url":"https://music.example.org","app":"Music"}"#,
+            r#"{"type":"fill_request","class":"spectra-music","url":"https://music.example.org","app":"Music"}"#,
         )
         .unwrap();
         assert!(!m.is_secret());
         assert_eq!(
             m,
             ClientMsg::FillRequest {
-                class: "org.quickshell".into(),
+                class: "spectra-music".into(),
                 url: "https://music.example.org".into(),
                 app: "Music".into()
             }
