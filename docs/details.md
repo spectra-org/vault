@@ -54,11 +54,12 @@ self-contained, like [music](https://github.com/spectra-org/music) and [home](ht
 - The daemon starts the service at daemon start while the vault is on (installed unless the config sets `enable`; not with `SPECTRA_VAULT_AUTOSTART=0`) so the keyring unlock and the passkey key are there from login; the `spectra-vault` user unit is also wanted by graphical-session.target.
 - Providers sit behind the `VaultProvider` port (`vault/`): the Bitwarden adapter (`bitwarden/`, `bitwarden-crypto` =4.0.0 under its GPL-3.0 option, own HTTP) and a fake. Output behind ports `Clipboard`, `Typer`, `FocusProbe` (wl-copy, wtype, hyprctl).
 - Accounts live in the app (`vault/accounts.json` via the accounts kit; each account's keys in `vault/<name>/keys.json` beside its encrypted cache `sync.json`); the master password never sits in a file or behind a command; quick unlock by PIN or `[unlock] keyring`. Which accounts autofill offers in which app (by window class) is a per-account rule in `vault/scopes.json`.
-- Config: `SPECTRA_VAULT_CONFIG`, else `vault.toml`, else `[vault]` in config.toml. Main keys: `[lock] idle_min = 15`, `[clipboard] clear_s = 30`, `[type]`, `[ssh]`, `[passkeys]`, `[autofill]` (off by default), `[fill]`, `[browser] save`, `[window]`, `[modes] sharing`.
+- Config: `SPECTRA_VAULT_CONFIG`, else `vault.toml`, else `[vault]` in config.toml. Main keys: `[lock] idle_min = 15`, `[clipboard] clear_s = 30`, `[type]`, `[ssh]`, `[passkeys]`, `[autofill]` (off by default), `[fill]` (also `request`, apps' "Fill from vault"), `[browser] save`, `[window]`, `[modes] sharing`, `[session] signed_in_target`.
 - Locks on `idle_min`, Spectra's lock and suspend. While sharing: names only, no reveal, history or writes.
+- Apps ask to be filled (VS1 of 173): `fill_request {class, url}` opens the WL1 sheet for the server's host and, once confirmed, types user name, Tab, password into the asking window (its class listed in `[fill] request_classes`, its process the socket peer or the peer's parent); nothing goes back over the socket. The first unlock of a session starts `spectra-signed-in.target` (AS1, `[session] signed_in_target`; nothing without a systemd user manager).
 - Fingerprint (decision 171, `[unlock.fingerprint] enable`, off by default): after an unlock with the master password or PIN the service keeps that account's user key in its own memory (`fingerprint/held.rs`: mlock'd, zeroed on drop; the process is not dumpable, so no core dump and no ptrace by other processes of the user). A lock keeps it; the unlock sheet (VK1) then opens on the finger (FV2): the service itself claims the reader over fprintd on the system bus (`Claim`, `VerifyStart("any")`, `VerifyStatus`, `VerifyStop`, `Release`; only the `verify` polkit action) and on a match opens the account from the held key. The key goes after `max_age_h` (boot clock), 3 failed fingers in a row, `spectra-vault lock --forget` (`lock` with `forget`), a sign-out, the option switched off, before a sleep when the machine can hibernate (logind does not say which sleep comes; the service holds a delay inhibitor so this happens first) or every sleep with `forget_on_suspend`, and with the service (a restart needs the master password or PIN once: the sheet says so). The autofill bubble's inline unlock takes a finger too (the reader runs only while the bubble shows; a match opens the account and the logins follow). With `[passkeys] verify = "always"` a finger also verifies a passkey sign-in (PK1) or a new passkey (PN1) for an account whose key is held. The security key's PIN (TW1) never takes one: CTAP's clientPIN compares a hash of the PIN the host typed with a secret, which a finger is not; its unlock sheet is typed only (a finger unlock there left no secret to compare with). A keyring unlock keeps nothing.
 - Updates: a changed unit restarts once on `home-manager switch`; an app window of another build quits when the new one is opened (108).
-- History: decisions 105 (the vault, rounds 1-3: Passwords app, passkeys, autofill), 106 (accounts kit), 111 (keyring never prompts on a read), 114 (which accounts autofill offers in each app), 115 (the browser extension as a sensor), 121 (the fill key's hint). The launcher's vault mode of 105 round 1 was replaced by the Passwords app (round 3) ([shell: docs/decisions](https://github.com/spectra-org/shell/blob/master/docs/decisions)).
+- History: decisions 173 (fill requests, the signed-in target), 105 (the vault, rounds 1-3: Passwords app, passkeys, autofill), 106 (accounts kit), 111 (keyring never prompts on a read), 114 (which accounts autofill offers in each app), 115 (the browser extension as a sensor), 121 (the fill key's hint). The launcher's vault mode of 105 round 1 was replaced by the Passwords app (round 3) ([shell: docs/decisions](https://github.com/spectra-org/shell/blob/master/docs/decisions)).
 
 ## Use
 
@@ -459,6 +460,44 @@ it, Fill still works by window class. Debug: `SPECTRA_VAULT_FILL_DEBUG=1`
 in the service's environment logs the field kind and whether a host was
 found (never the host or any text).
 
+
+### Fill from vault (an app asks, VS1)
+
+An app's sign-in form (Music, Calendar, Home: the kit's "Fill from vault"
+button) sends `fill_request {class, url}` over the vault socket. The vault
+checks the asker, then runs the same Fill for the app's window with the
+server's host as its page: the WL1 sheet "Fill for Music", searched for the
+host when a login matches (Search all, or Esc, clears it), and on Enter
+("Fill") user name, Tab, password typed into that window, never Enter, also
+with `[type] enable` off (the button and the sheet are the consent). No
+secret goes back over the socket; the app gets `done` or `failed` only.
+Locked: the unlock sheet comes first. Refused: a class not in
+`request_classes`, a window class that is not the focused window's, an
+asker that is not the focused window's process or its child (`SO_PEERCRED`),
+a second request while one is open, a request less than 2 s after the last.
+The app should put the focus in its user name field before it sends.
+
+```toml
+[fill]
+request = true                         # apps' "Fill from vault" buttons
+request_classes = ["org.quickshell"]   # Spectra's apps run in Quickshell
+```
+
+## Signed in (AS1)
+
+On the first unlock of a session (master password, PIN, keyring or finger)
+the service runs `systemctl --user start --no-block spectra-signed-in.target`
+once, so apps `WantedBy` that target start after you've signed in. Behind
+the `SessionTarget` port (`session/`; tests use a fake); nothing happens
+without a systemd user manager (no `$XDG_RUNTIME_DIR/systemd/private` or no
+`/run/systemd/system`, e.g. in tools/sandbox). The target itself ships with
+the Spectra shell's home-manager module (the daemon and the welcome start it
+too); without it the start fails once in the log and nothing else changes.
+
+```toml
+[session]
+signed_in_target = true
+```
 The browser extension's "unlock with the desktop app" (native messaging
 `com.8bit.bitwarden`) is not served: it is an internal protocol (a stdio
 proxy, an RSA-wrapped session key, `UnlockWithBiometricsForUser` returning
