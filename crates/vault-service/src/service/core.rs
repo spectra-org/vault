@@ -79,6 +79,8 @@ pub struct Core {
     pub signed_in: crate::session::SignedIn,
     /// Apps' `fill_request`s: one at a time, not too often (VS1).
     pub requests: crate::autofill::request::Requests,
+    /// Apps' sign-in forms' servers (`fill_page`), by process.
+    pub forms: crate::autofill::forms::Forms,
 }
 
 /// LEFT(SHA-256(secret), 16): CTAP's pinHash.
@@ -144,6 +146,7 @@ impl Core {
             fingers: Mutex::default(),
             signed_in: Default::default(),
             requests: Default::default(),
+            forms: Default::default(),
         });
         core.publish();
         core
@@ -394,6 +397,7 @@ impl Core {
             },
             // Only over the socket, which knows the asker (`clients`).
             ClientMsg::FillRequest { .. } => failed("fill_request", "the asker can't be told"),
+            ClientMsg::FillPage { .. } => return,
             // Only from a browser session (`clients` routes them there).
             ClientMsg::BrowserFocus { .. }
             | ClientMsg::BrowserBlur { .. }

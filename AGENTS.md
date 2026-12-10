@@ -20,12 +20,12 @@ The brief for this repo; the project-wide rules follow at the end. Tier: stable.
 - Never sets SSH_AUTH_SOCK (give the user `home.sessionVariables.SSH_AUTH_SOCK`); the agent is at `$XDG_RUNTIME_DIR/spectra-vault/ssh-agent.sock`.
 - A `[launcher]` table in vault.toml is a config warning (the launcher's vault mode is gone).
 - Both globals exist: `spectra:passwords_fill` (autofill's fill key) and `spectra:vault_fill` (the WL1 Fill sheet).
-- `fill_request` (173 VS1) types into the asking window only after the WL1 sheet confirms, also with `[type] enable` off; the asker is checked by `SO_PEERCRED` (the focused window's pid or its parent) and its class against `[fill] request_classes`, never by what the message says. No secret ever goes back to it.
+- `fill_request` (173 VS1) types into the asking window only after the WL1 sheet confirms, also with `[type] enable` off; the asker is checked by `SO_PEERCRED` (the focused window's pid or its parent) and its class against `[fill] request_classes`, never by what the message says. No secret ever goes back to it. `fill_page` (a form's server) counts only for the peer's own window of such a class and goes with its connection (`autofill/forms.rs`).
 - The first unlock of a session starts `spectra-signed-in.target` through the `SessionTarget` port (`session/`): only `serve` with the real session sets the systemd adapter; tests and `Core::new` get `NoSession`, never the real user manager.
 
 ## Live test
 1. `cargo test -p spectra-vault` (fakes: bubble_tests, locked_tests, key_tests, stale_tests, visible_tests, grab_tests, fingerprint::reader_tests (fake fprintd), fingerprint::flow_tests, fido::finger_tests, autofill::finger_tests), then `nix develop -c tools/vault-test/run.sh` (throwaway Vaultwarden).
-2. The real binary with temp XDG_RUNTIME_DIR, XDG_STATE_HOME, SPECTRA_SOCKET and SPECTRA_VAULT_CONFIG under dbus-run-session; probes `tools/vault-keys-test/run.sh`, `tools/vault-bubble-test/run.sh`, `tools/vault-test/atspi.sh gtk3` (private a11y bus).
+2. The real binary with temp XDG_RUNTIME_DIR, XDG_STATE_HOME, SPECTRA_SOCKET and SPECTRA_VAULT_CONFIG under dbus-run-session; probes `tools/vault-keys-test/run.sh`, `tools/vault-bubble-test/run.sh`, `tools/vault-test/atspi.sh gtk3` (private a11y bus; `qs`: a Spectra app's sign-in form, `KIT_QML=<kit>/qml`).
 3. Gallery: `nix develop -c spectra-org/shell/tools/gallery/render.sh <out> all VaultSheets,VaultAccounts,Passwords,PasswordsEdit,PasswordsSecurity,PasswordsNew,PasswordsSharing,AutofillBubble,VaultPin,VaultFingerprint`; passkeys: `nix build .#checks.x86_64-linux.vault-passkeys -L`.
 Details: [shell: docs/running.md](https://github.com/spectra-org/shell/blob/master/docs/running.md) (vault, browser extension).
 

@@ -101,9 +101,7 @@ impl Core {
         let wait = if text { SENSED_WAIT } else { Duration::ZERO };
         let sensed = self.browsers.sensed(win.pid, since, wait).await;
         let atspi = |field| {
-            let page = self.fill_ports.lock().unwrap().page.clone();
-            let (host, url) =
-                super::page::or_reported(&*page, win.pid, f.host.clone(), f.url.clone());
+            let (host, url) = self.page_of(win.pid, &win.class, f.host.clone(), f.url.clone());
             (field, host, url, f.code_like, None)
         };
         let (field, host, url, code_like, browser) = match sensed {

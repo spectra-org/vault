@@ -5,10 +5,12 @@
 # bus (dbus-daemon with at-spi's config + at-spi2-registryd), a fake
 # org.a11y.Bus on that session bus, temp HOME/profiles. Wayland, the real X
 # display, Hyprland and the real buses are unset. Throwaway login forms only.
-#   nix develop -c tools/vault-test/atspi.sh [gtk3 gtk4 qt chromium firefox firefox-bubble authelia electron qutebrowser qutebrowser-bridge chromium-late firefox-late firefox-cost electron-cost chromium-cost]
+#   nix develop -c tools/vault-test/atspi.sh [gtk3 gtk4 qt qs chromium firefox firefox-bubble authelia electron qutebrowser qutebrowser-bridge chromium-late firefox-late firefox-cost electron-cost chromium-cost]
 # (*-cost: the focus watcher's CPU, wakeups and the bus traffic while typing into a search field)
 # (*-late: org.a11y.Status starts off and is turned on once the app runs:
 # does a running app pick it up without a restart?)
+# (qs: a Spectra app's sign-in form, the kit's AccountUserPass in Quickshell;
+# the kit's qml from KIT_QML, default ../kit/qml beside this repo.)
 # (default: gtk3 qt). Each app: its focused password field must come back as
 # Password (browsers: with the page host 127.0.0.1); gtk3 also once through
 # org.a11y.Bus.GetAddress instead of AT_SPI_BUS_ADDRESS.
@@ -129,6 +131,30 @@ import QtQuick.Window
 Window { visible: true; width: 300; height: 200; title: "Test login"
   Column { TextField { placeholderText: "user" } TextField { echoMode: TextInput.Password; focus: true; Component.onCompleted: forceActiveFocus() } } }
 EOF
+if [[ " ${apps[*]} " == *" qs "* ]]; then
+    kit=${KIT_QML:-$PWD/../kit/qml}
+    QS=${QS:-$(command -v qs || true)}
+    [ -d "$kit" ] && [ -n "$QS" ] || {
+        echo "atspi.sh: qs needs qs and the kit's qml (KIT_QML)" >&2
+        exit 1
+    }
+    export QS
+    mkdir -p "$work/qs"
+    ln -s "$(cd "$kit" && pwd)" "$work/qs/qml"
+    cat >"$work/qs/shell.qml" <<'EOF'
+import Quickshell
+import QtQuick
+import "qml/core"
+import "qml/designs/minimal/accounts"
+ShellRoot {
+    FloatingWindow {
+        implicitWidth: 668; implicitHeight: 300; visible: true; color: Theme.surface; title: "Test login"
+        AccountUserPass { id: up; x: 24; y: 24; width: 620; fillClass: "" }
+        Timer { interval: 500; running: true; onTriggered: up.children[1].children[1].children[0].forceActiveFocus() }
+    }
+}
+EOF
+fi
 cat >"$work/www/login.html" <<'EOF'
 <!doctype html><title>Test login</title><form><input name="username" autocomplete="username">
 <input id="p" type="password" name="password"><button>Sign in</button></form><script>document.getElementById('p').focus()</script>
@@ -210,6 +236,7 @@ case $APP in
 gtk3) python3 "$w/gtk3.py" >"$w/app.log" 2>&1 & ;;
 gtk4) python3 "$w/gtk4.py" >"$w/app.log" 2>&1 & ;;
 qt) qml "$w/qt.qml" >"$w/app.log" 2>&1 & ;;
+qs) env -u QML_IMPORT_PATH -u QML2_IMPORT_PATH -u QT_PLUGIN_PATH "$QS" -p "$w/qs/shell.qml" >"$w/app.log" 2>&1 & ;;
 chromium) chromium --user-data-dir="$w/chr" --no-first-run --no-default-browser-check --disable-gpu \
     --force-renderer-accessibility --ozone-platform=x11 --password-store=basic "$PAGE" >"$w/app.log" 2>&1 &
     host=127.0.0.1 wait_s=10 ;;
@@ -406,6 +433,6 @@ for a in "${apps[@]}"; do
         PATH="${P#:}:$PATH" GI_TYPELIB_PATH="${GI#:}" PYTHONPATH="${PY#:}" \
         QML_IMPORT_PATH="${QML#:}" QML2_IMPORT_PATH="${QML#:}" QT_PLUGIN_PATH="${QTP#:}" \
         HOME="$work/home" XDG_RUNTIME_DIR="$work" XDG_CONFIG_HOME="$work/home/.config" XDG_CACHE_HOME="$work/home/.cache" \
-        REPO="$PWD" WORK="$work" ATSPI="$atspi" DISP="$disp" PORT="$port" APP="$a" BIN="$bin" \
+        QS="${QS:-}" REPO="$PWD" WORK="$work" ATSPI="$atspi" DISP="$disp" PORT="$port" APP="$a" BIN="$bin" \
         timeout 120 dbus-run-session --config-file="$work/session.conf" -- bash "$work/inner.sh"
 done

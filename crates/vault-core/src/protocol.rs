@@ -131,6 +131,14 @@ pub enum ClientMsg {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         app: String,
     },
+    /// An app's sign-in form says which server it signs in to (173): the
+    /// autofill takes it as the page of the asking process's window (the
+    /// socket peer's, `SO_PEERCRED`) while this connection lasts, only for
+    /// a window class of `[fill] request_classes`. "" clears it. No answer.
+    FillPage {
+        #[serde(default)]
+        url: String,
+    },
     /// Show the vault's own unlock sheet (VK1) for `account` (none: the
     /// first locked one); the shell never sees the password. Answered
     /// `done` (op "unlock") once unlocked, or `failed` (cancelled).
@@ -544,6 +552,15 @@ mod tests {
                 class: "spectra-music".into(),
                 url: "https://music.example.org".into(),
                 app: "Music".into()
+            }
+        );
+        assert_eq!(
+            serde_json::from_str::<ClientMsg>(
+                r#"{"type":"fill_page","url":"https://music.example.org"}"#
+            )
+            .unwrap(),
+            ClientMsg::FillPage {
+                url: "https://music.example.org".into()
             }
         );
         assert!(serde_json::from_str::<ClientMsg>(r#"{"type":"dance"}"#).is_err());

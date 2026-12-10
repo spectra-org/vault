@@ -129,9 +129,8 @@ impl Core {
         let mut focused = probe.focused(win.pid).await;
         let field_here = matches!(focused.kind, FieldKind::Password | FieldKind::Text);
         if field_here {
-            let page = self.fill_ports.lock().unwrap().page.clone();
             (focused.host, focused.url) =
-                super::page::or_reported(&*page, win.pid, focused.host, focused.url);
+                self.page_of(win.pid, &win.class, focused.host, focused.url);
         }
         self.fill_window(win, focused, field_here, None).await
     }

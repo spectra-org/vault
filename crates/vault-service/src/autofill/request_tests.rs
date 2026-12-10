@@ -192,3 +192,32 @@ fn the_window_s_own_process_or_its_child() {
     assert!(!asked_by(77, None, parent));
     assert!(!asked_by(0, Some(0), parent), "no pid known");
 }
+
+/// The fill key at an app form's field: the server the form told
+/// (`fill_page`) is the page, for a class that may ask only.
+#[spectra_rt::test]
+async fn a_forms_told_server_is_the_page_of_its_window() {
+    use crate::autofill::field::FieldKind;
+    let field = Focused {
+        kind: FieldKind::Password,
+        host: None,
+        url: None,
+    };
+    let r = rig("", QS, field.clone()).await;
+    let conn = r.core.forms.conn();
+    assert!(r.core.forms.set(77, conn, URL));
+    let sheet = answer(&r.core, "");
+    let _ = r.core.fill().await;
+    let Sheet::WhichLogin { host, .. } = sheet.await.unwrap() else {
+        panic!("WL1")
+    };
+    assert_eq!(host, "login.example.org");
+    assert_eq!(
+        r.core.page_of(77, QS, None, None).0.as_deref(),
+        Some("login.example.org")
+    );
+    // Another class, or the connection gone: no page from the form.
+    assert_eq!(r.core.page_of(77, "firefox", None, None).0, None);
+    r.core.forms.gone(77, conn);
+    assert_eq!(r.core.page_of(77, QS, None, None).0, None);
+}

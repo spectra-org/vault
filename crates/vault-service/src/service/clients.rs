@@ -71,6 +71,9 @@ async fn client(s: UnixStream, ctx: Arc<Ctx>) {
     let mut who = String::new();
     // The browser session this client is (`hello` "browser").
     let mut browser: Option<u64> = None;
+    // What this connection told as a form's server (`fill_page`).
+    let mut form_conn: Option<u64> = None;
+    let mut form_pid: Option<u32> = None;
     let (rtx, mut rrx) = mpsc::unbounded_channel::<ServerMsg>();
     // The state follows the client's first line (its `hello`), or GREET of
     // silence; the Spectra daemon ("spectra") gets none, ever: it only keeps
@@ -105,6 +108,14 @@ async fn client(s: UnixStream, ctx: Arc<Ctx>) {
                                 }
                             }
                             Ok(m) if m.is_browser() => eprintln!("vault: browser messages come only from a browser session"),
+                            // A form's server, for its own process's window only.
+                            Ok(ClientMsg::FillPage { url }) => {
+                                if let Some(pid) = peer_pid(&w) {
+                                    let conn = *form_conn.get_or_insert_with(|| ctx.core.forms.conn());
+                                    ctx.core.forms.set(pid, conn, &url);
+                                    form_pid = Some(pid);
+                                }
+                            }
                             // VS1: the asking process decides where it may type.
                             Ok(ClientMsg::FillRequest { class, url, app }) => {
                                 let peer = peer_pid(&w);
@@ -196,6 +207,9 @@ async fn client(s: UnixStream, ctx: Arc<Ctx>) {
     }
     if let Some(id) = browser {
         ctx.core.browsers.close(id);
+    }
+    if let (Some(pid), Some(conn)) = (form_pid, form_conn) {
+        ctx.core.forms.gone(pid, conn);
     }
     drop(events);
     if who == "sheets" && !*ctx.bye.borrow() {

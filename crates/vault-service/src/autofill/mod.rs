@@ -24,6 +24,7 @@ pub mod field;
 pub mod fill;
 mod finger;
 pub mod follow;
+pub mod forms;
 pub mod hypr;
 pub mod log;
 pub mod matching;
