@@ -22,9 +22,9 @@ The brief for this repo; the project-wide rules follow at the end. Tier: stable.
 - Both globals exist: `spectra:passwords_fill` (autofill's fill key) and `spectra:vault_fill` (the WL1 Fill sheet).
 
 ## Live test
-1. `cargo test -p spectra-vault` (fakes: bubble_tests, locked_tests, key_tests, stale_tests, visible_tests, grab_tests, fingerprint::reader_tests (fake fprintd), fingerprint::flow_tests, fido::finger_tests), then `nix develop -c tools/vault-test/run.sh` (throwaway Vaultwarden).
+1. `cargo test -p spectra-vault` (fakes: bubble_tests, locked_tests, key_tests, stale_tests, visible_tests, grab_tests, fingerprint::reader_tests (fake fprintd), fingerprint::flow_tests, fido::finger_tests, autofill::finger_tests), then `nix develop -c tools/vault-test/run.sh` (throwaway Vaultwarden).
 2. The real binary with temp XDG_RUNTIME_DIR, XDG_STATE_HOME, SPECTRA_SOCKET and SPECTRA_VAULT_CONFIG under dbus-run-session; probes `tools/vault-keys-test/run.sh`, `tools/vault-bubble-test/run.sh`, `tools/vault-test/atspi.sh gtk3` (private a11y bus).
-3. Gallery: `nix develop -c spectra-org/shell/tools/gallery/render.sh <out> all VaultSheets,VaultAccounts,Passwords,PasswordsEdit,PasswordsSecurity,PasswordsNew,PasswordsSharing,AutofillBubble,VaultPin`; passkeys: `nix build .#checks.x86_64-linux.vault-passkeys -L`.
+3. Gallery: `nix develop -c spectra-org/shell/tools/gallery/render.sh <out> all VaultSheets,VaultAccounts,Passwords,PasswordsEdit,PasswordsSecurity,PasswordsNew,PasswordsSharing,AutofillBubble,VaultPin,VaultFingerprint`; passkeys: `nix build .#checks.x86_64-linux.vault-passkeys -L`.
 Details: [shell: docs/running.md](https://github.com/spectra-org/shell/blob/master/docs/running.md) (vault, browser extension).
 
 ## Project-wide rules

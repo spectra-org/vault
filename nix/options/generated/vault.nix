@@ -38,7 +38,7 @@ let
     enable = o.opt { type = t.bool; description = "The Fill hotkey (`spectra:vault_fill`)."; rust = true; };
   }; };
   d.Fingerprint = t.submodule { options = {
-    enable = o.opt { type = t.bool; description = "A finger unlocks (and verifies passkey sign-ins with `[passkeys] verify = \"always\"`)."; rust = false; };
+    enable = o.opt { type = t.bool; description = "A finger unlocks (also in the autofill bubble) and verifies passkey sign-ins and saves with `[passkeys] verify = \"always\"`."; rust = false; };
     forget_on_suspend = o.opt { type = t.bool; description = "Forget the held keys before every suspend too, not only before a\nhibernate (a machine that can hibernate always forgets them: logind\ndoes not say which sleep comes)."; rust = false; };
     max_age_h = o.opt { type = (t.ints.between 1 168); description = "Hours a held key lasts after the unlock that kept it (suspended time counts)."; rust = 24; };
   }; };

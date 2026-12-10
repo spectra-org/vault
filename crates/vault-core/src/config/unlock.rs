@@ -19,7 +19,7 @@ pub struct Unlock {
 #[derive(Deserialize, schemars::JsonSchema, Debug, Clone, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Fingerprint {
-    /// A finger unlocks (and verifies passkey sign-ins with `[passkeys] verify = "always"`).
+    /// A finger unlocks (also in the autofill bubble) and verifies passkey sign-ins and saves with `[passkeys] verify = "always"`.
     pub enable: bool,
     /// Hours a held key lasts after the unlock that kept it (suspended time counts).
     #[schemars(range(min = 1, max = 168))]
