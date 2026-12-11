@@ -22,10 +22,9 @@
             inputs.nixpkgs.follows = "nixpkgs";
         };
         # The other Spectra repos, at their tags (tools/workspace overrides them).
-        # Unreleased (174): the kit branch `try` until it is tagged; then
-        # the kit's release tag, as in the Cargo dependencies.
+        # Between releases: the kit's master commit, as in the Cargo dependencies.
         kit = {
-            url = "git+file:///home/jesse/Projects/Private/spectra-org/kit?ref=try";
+            url = "git+https://github.com/spectra-org/kit?rev=a347029c0818996a74c281dfdd1eeda58e329407";
             inputs = {
                 nixpkgs.follows = "nixpkgs";
                 flake-parts.follows = "flake-parts";
