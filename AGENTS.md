@@ -22,6 +22,7 @@ The brief for this repo; the project-wide rules follow at the end. Tier: stable.
 - Both globals exist: `spectra:passwords_fill` (autofill's fill key) and `spectra:vault_fill` (the WL1 Fill sheet).
 - `fill_request` (173 VS1) types into the asking window only after the WL1 sheet confirms, also with `[type] enable` off; the asker is checked by `SO_PEERCRED` (the focused window's pid or its parent) and its class against `[fill] request_classes`, never by what the message says. No secret ever goes back to it. `fill_page` (a form's server) counts only for the peer's own window of such a class and goes with its connection (`autofill/forms.rs`).
 - The first unlock of a session starts `spectra-signed-in.target` through the `SessionTarget` port (`session/`): only `serve` with the real session sets the systemd adapter; tests and `Core::new` get `NoSession`, never the real user manager.
+- The editor's qmlls runs outside the dev shell and takes its import paths (Qt, Quickshell) from `.qmlls.ini` (git-ignored), which the dev shell writes on entry: enter it (or `direnv reload`) after a `flake.lock` change, then restart qmlls.
 
 ## Live test
 1. `cargo test -p spectra-vault` (fakes: bubble_tests, locked_tests, key_tests, stale_tests, visible_tests, grab_tests, fingerprint::reader_tests (fake fprintd), fingerprint::flow_tests, fido::finger_tests, autofill::finger_tests), then `nix develop -c tools/vault-test/run.sh` (throwaway Vaultwarden).
