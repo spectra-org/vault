@@ -32,8 +32,15 @@ Item {
     HoverHandler {
         id: hover
     }
+    // The group's card clips square, so the first and last rows round
+    // their own outer corners to match it.
     Rectangle {
+        readonly property real outer: root.parent ? Look.radiusNormal : 0
         anchors.fill: parent
+        topLeftRadius: root.y <= 0 ? outer : 0
+        topRightRadius: topLeftRadius
+        bottomLeftRadius: root.parent && root.y + root.height >= root.parent.height ? outer : 0
+        bottomRightRadius: bottomLeftRadius
         color: Theme.onSurface
         opacity: root.hovered && root.actions.length > 0 ? Look.stateLayer.hover : 0
         Behavior on opacity {
