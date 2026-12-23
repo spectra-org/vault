@@ -20,6 +20,7 @@ AppWindow {
     title: "Spectra Passwords"
     mode: PasswordsApp.windowMode
     memory: Paths.stateDir + "/vault/window.json"
+    decorations: PasswordsApp.decorations
     escCloses: false
     preferred: Qt.size(Math.round(Math.min(PasswordsLook.floatSize.w, (screen?.width ?? PasswordsLook.floatSize.w) * PasswordsLook.floatShare)), Math.round(Math.min(PasswordsLook.floatSize.h, (screen?.height ?? PasswordsLook.floatSize.h) * PasswordsLook.floatShare)))
     minimum: Qt.size(PasswordsLook.windowMin.w, PasswordsLook.windowMin.h)

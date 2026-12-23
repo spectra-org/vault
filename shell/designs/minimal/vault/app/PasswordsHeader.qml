@@ -23,6 +23,12 @@ Item {
 
     implicitHeight: Look.control.lg
 
+    // The empty space moves the window when the desktop draws no title
+    // bar (179 WC1); on Hyprland it does nothing.
+    WindowDragArea {
+        anchors.fill: parent
+    }
+
     IconButton {
         id: menu
         anchors.verticalCenter: parent.verticalCenter
@@ -96,6 +102,9 @@ Item {
             kind: "tonal"
             accessibleName: "Lock every account"
             onClicked: Passwords.lockAll()
+        }
+        WindowControls {
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
 }
