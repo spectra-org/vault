@@ -47,6 +47,18 @@ self-contained, like [music](https://github.com/spectra-org/music) and [home](ht
   `SheetsApp`).
 - `nix/`: the package (`nix build .#spectra-vault`).
 
+## What it supports
+
+| What | Supported | Not supported |
+| --- | --- | --- |
+| Servers | Bitwarden (US, EU), self-hosted Bitwarden or Vaultwarden, over https | SSO, Key Connector, API-key login |
+| Second factor | TOTP, email code, new-device code | Duo, WebAuthn |
+| Bubble at login fields | GTK 3/4, Qt 6, Firefox, Zen, Chromium and Electron apps, qutebrowser | terminals |
+| Passkeys | any browser or app that takes a USB security key | phone (hybrid), PIN on the key, U2F |
+
+Unlocking is local, also offline: master password, a PIN, or the keyring; optionally a finger (fprintd) after one unlock with the master password or PIN (`[unlock.fingerprint]`). The master password is never read from a file.
+
+
 ## How it works now
 
 - One service per session, `spectra-vault serve`, holds every secret: accounts open or locked, items, search, writes to Bitwarden, TOTP, the clipboard and typing, the SSH agent, passkeys (with the root `spectra-fido-helper`), autofill. Socket `$XDG_RUNTIME_DIR/spectra-vault.sock` (or `<SPECTRA_SOCKET>-vault`), log in `vault/` in the state dir.
