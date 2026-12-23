@@ -31,6 +31,36 @@ pub enum Close {
     Quit,
 }
 
+/// The window's title bar and buttons.
+#[derive(
+    Deserialize, serde::Serialize, schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, Default,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Decorations {
+    /// The window's own minimize, maximize and close in its header on a
+    /// floating desktop (KDE, GNOME) and nothing on a tiling one
+    /// (Hyprland, sway, niri, river).
+    #[default]
+    Auto,
+    /// Always the window's own buttons (no desktop title bar).
+    App,
+    /// The desktop's title bar.
+    System,
+    /// Neither (the header still moves the window, the edges resize).
+    None,
+}
+
+impl Decorations {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::App => "app",
+            Self::System => "system",
+            Self::None => "none",
+        }
+    }
+}
+
 #[derive(Deserialize, schemars::JsonSchema, Debug, Clone, PartialEq, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Window {
@@ -38,6 +68,9 @@ pub struct Window {
     pub window: Placement,
     /// What closing it does.
     pub close: Close,
+    /// The window's title bar and buttons (`auto`: its own buttons on a
+    /// floating desktop, none on a tiling one).
+    pub decorations: Decorations,
 }
 
 impl Window {
@@ -54,6 +87,21 @@ impl Window {
                 Close::Quit => "quit",
             }
             .into(),
+            decorations: self.decorations.as_str().into(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::{Config, Decorations, parse_vault_toml};
+
+    #[test]
+    fn the_window_decorations_default_to_auto() {
+        assert_eq!(Config::default().window.decorations, Decorations::Auto);
+        let c = parse_vault_toml("[window]\ndecorations = \"system\"\n").unwrap();
+        assert_eq!(c.window.decorations, Decorations::System);
+        assert_eq!(c.window.info().decorations, "system");
+        assert!(parse_vault_toml("[window]\ndecorations = \"both\"\n").is_err());
     }
 }

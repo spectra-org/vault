@@ -21,7 +21,7 @@ pub use fill::Fill;
 pub use passkeys::{Passkeys, Verify};
 pub use session::Session;
 pub use unlock::{Fingerprint, Unlock};
-pub use window::{Close, Placement, Window};
+pub use window::{Close, Decorations, Placement, Window};
 
 /// How the SSH agent asks before a key signs.
 #[derive(

@@ -32,6 +32,7 @@ let
   }; };
   d.Close = t.enum [ "hide" "quit" ];
   d.Confirm = t.enum [ "always" "session" "never" ];
+  d.Decorations = t.enum [ "auto" "app" "system" "none" ];
   d.Fallback = t.enum [ "none" "hint" "picker" "passwords" ];
   d.Fill = t.submodule { options = {
     atspi = o.opt { type = t.bool; description = "Ask the accessibility bus (AT-SPI) about the focused field."; rust = true; };
@@ -89,6 +90,7 @@ let
   d.Verify = t.enum [ "unlock" "always" ];
   d.Window = t.submodule { options = {
     close = o.opt { type = d.Close; description = "What closing it does.\n\n- `hide`: Hides it: the process stays, reopening is instant.\n- `quit`: Ends the app process."; rust = "hide"; };
+    decorations = o.opt { type = d.Decorations; description = "The window's title bar and buttons (`auto`: its own buttons on a\nfloating desktop, none on a tiling one).\n\n- `auto`: The window's own minimize, maximize and close in its header on a floating desktop (KDE, GNOME) and nothing on a tiling one (Hyprland, sway, niri, river).\n- `app`: Always the window's own buttons (no desktop title bar).\n- `system`: The desktop's title bar.\n- `none`: Neither (the header still moves the window, the edges resize)."; rust = "auto"; };
     window = o.opt { type = d.Placement; description = "How it opens (it reopens as left per monitor, except with \"rules\").\n\n- `float`: Floating, centred, about 1760x1040 (at most 80 % of the monitor).\n- `tile`: Hyprland places it.\n- `rules`: Spectra adds nothing (your window rules)."; rust = "float"; };
   }; };
 in

@@ -134,6 +134,13 @@ pub struct WindowInfo {
     pub window: String,
     /// "hide" | "quit".
     pub close: String,
+    /// "auto" | "app" | "system" | "none" (the title bar and buttons).
+    #[serde(default = "auto")]
+    pub decorations: String,
+}
+
+fn auto() -> String {
+    "auto".into()
 }
 
 impl Default for WindowInfo {
@@ -141,6 +148,7 @@ impl Default for WindowInfo {
         Self {
             window: "float".into(),
             close: "hide".into(),
+            decorations: auto(),
         }
     }
 }

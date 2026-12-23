@@ -126,7 +126,7 @@ starts the service when none answers. Mockup
   Ctrl+N new login, Ctrl+B sidebar, Ctrl+S sync, Ctrl+L lock all; Esc
   closes the sheet, editor, accounts page, search, then the selection.
   Tests: `nix develop -c tools/vault-keys-test/run.sh`.
-- `[window] window = "float" | "tile" | "rules"`, `close = "hide" | "quit"`
+- `[window] window = "float" | "tile" | "rules"`, `close = "hide" | "quit"`, `decorations = "auto" | "app" | "system" | "none"` (the window's own minimize, maximize and close in the header on a floating desktop; none on a tiling one)
   (as music and calendar; it reopens as left per monitor:
   `vault/window.json`).
 - While sharing (010, `[modes] sharing = "hidden"`): names only; no Show,
