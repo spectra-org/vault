@@ -23,7 +23,7 @@ use crate::vault::Vault;
 use crate::vault::fake::FakeProvider;
 use crate::vault::provider::AccountRecord;
 
-const ON: &str = "[unlock.fingerprint]\nenable = true\n";
+pub(super) const ON: &str = "[unlock.fingerprint]\nenable = true\n";
 const KEY: &str = "key:a@x";
 
 struct NoType;
@@ -42,7 +42,7 @@ impl FocusProbe for NoFocus {
     }
 }
 
-async fn core(toml: &str, reader: Arc<Driven>, keyring: bool) -> Arc<Core> {
+pub(super) async fn core(toml: &str, reader: Arc<Driven>, keyring: bool) -> Arc<Core> {
     let store = Arc::new(MemStore::default());
     store.put(AccountRecord {
         name: "personal".into(),
@@ -83,7 +83,7 @@ fn held(core: &Core) -> bool {
 }
 
 /// The next unlock sheet: its id and finger state.
-async fn next_unlock(
+pub(super) async fn next_unlock(
     rx: &mut broadcast::Receiver<ServerMsg>,
     seen: &mut Vec<String>,
 ) -> (u64, Option<FingerState>) {

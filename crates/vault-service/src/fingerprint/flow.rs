@@ -3,7 +3,8 @@
 //! (VK1) or verifying a passkey sign-in (PK1). Shared by both sheets.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
 use anyhow::anyhow;
 use spectra_rt::JoinHandle;
@@ -87,15 +88,38 @@ enum Step {
     /// Shown, and the run is over.
     Stop,
     Matched,
+    /// The reader is not there after all: the finger leaves the sheet.
+    Silent,
 }
 
+/// How long a look at the reader stands (a plugged-in reader shows within it).
+const READER_LOOK: Duration = Duration::from_secs(30);
+
 impl Core {
+    /// Looks at the reader (read-only) unless it was looked at lately: while
+    /// none is there with a finger of this user, no sheet offers or mentions a
+    /// finger.
+    pub async fn finger_reader_check(&self) {
+        if !self.cfg().unlock.fingerprint.enable {
+            return;
+        }
+        {
+            let mut at = self.finger_reader_at.lock().unwrap();
+            if at.is_some_and(|t| t.elapsed() < READER_LOOK) {
+                return;
+            }
+            *at = Some(Instant::now());
+        }
+        let there = self.deps.reader.present().await;
+        self.finger_reader.store(there, Ordering::SeqCst);
+    }
+
     /// The finger an unlock sheet for `account` offers: None while
     /// fingerprint unlock is off; waiting while a key is held; else why
     /// an unlock is needed once.
     pub fn finger_offer(&self, account: &str) -> Option<Finger> {
         let cfg = self.cfg().unlock.fingerprint;
-        if !cfg.enable {
+        if !cfg.enable || !self.finger_reader.load(Ordering::SeqCst) {
             return None;
         }
         let held = self.fingers.lock().unwrap();
@@ -178,6 +202,10 @@ impl Core {
                 f.tries_left = left;
             }
             Event::Unavailable(h) => {
+                if super::fprintd::absent(h) {
+                    self.finger_reader.store(false, Ordering::SeqCst);
+                    return Step::Silent;
+                }
                 f.state = FingerState::Unavailable;
                 f.hint = h.into();
                 return Step::Stop;
@@ -219,6 +247,10 @@ impl Core {
                     match self.finger_event(accounts, f, ev) {
                         Step::Show => {}
                         Step::Stop => *run = None,
+                        Step::Silent => {
+                            *run = None;
+                            *finger = None;
+                        }
                         Step::Matched => {
                             *run = None;
                             return Waited::Matched;

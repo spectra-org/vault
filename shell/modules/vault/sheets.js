@@ -155,12 +155,13 @@ function fingerLine(f, pin) {
     case "off":
         return "Fingerprint off after 3 tries. " + type;
     case "unavailable":
+        // No reader, no finger, no fprintd: nothing said (the service drops
+        // the finger from the sheet itself; this is the fallback).
+        if (["no_reader", "no_fingers", "no_service"].includes(f.hint))
+            return "";
         return (({
                     busy: "The fingerprint reader is busy.",
-                    no_reader: "No fingerprint reader.",
-                    no_fingers: "No finger enrolled.",
-                    denied: "The fingerprint reader is not allowed here.",
-                    no_service: "fprintd is not running."
+                    denied: "The fingerprint reader is not allowed here."
                 })[f.hint] ?? "The fingerprint reader failed.") + " " + type;
     default:
         return "";

@@ -19,3 +19,5 @@ pub use reader::{Event, Fprintd, NoReader, Reader};
 pub(crate) mod driven;
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+mod silent_tests;

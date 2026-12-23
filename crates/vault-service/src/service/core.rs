@@ -75,6 +75,9 @@ pub struct Core {
     pub browsers: crate::browser::Browsers,
     /// The user keys held for a finger unlock (`[unlock.fingerprint]`).
     pub fingers: Mutex<crate::fingerprint::HeldKeys>,
+    /// Whether a reader with a finger was there at the last check (`finger_reader_check`).
+    pub finger_reader: AtomicBool,
+    pub finger_reader_at: Mutex<Option<std::time::Instant>>,
     /// `spectra-signed-in.target`, started on the first unlock (AS1).
     pub signed_in: crate::session::SignedIn,
     /// Apps' `fill_request`s: one at a time, not too often (VS1).
@@ -144,6 +147,8 @@ impl Core {
             autofill: Mutex::default(),
             browsers: Default::default(),
             fingers: Mutex::default(),
+            finger_reader: AtomicBool::new(true),
+            finger_reader_at: Mutex::new(None),
             signed_in: Default::default(),
             requests: Default::default(),
             forms: Default::default(),

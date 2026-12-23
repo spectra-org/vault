@@ -109,3 +109,29 @@ async fn a_dropped_run_stops_and_releases() {
     assert!(fake.released().await, "released after the drop");
     assert!(!fake.fake.lock().unwrap().verifying);
 }
+
+#[spectra_rt::test]
+async fn present_only_with_a_reader_and_a_finger_and_claims_nothing() {
+    let Some(bus) = private_bus() else {
+        eprintln!("no dbus-daemon on PATH: skipped");
+        return;
+    };
+    let none = FakeFprintd::start(&bus, Fake::default()).await;
+    assert!(!Fprintd::at(&bus.address).present().await, "no reader");
+    drop(none);
+    let Some(bus) = private_bus() else { return };
+    let no_finger = FakeFprintd::start(
+        &bus,
+        Fake {
+            reader: true,
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(!Fprintd::at(&bus.address).present().await, "no finger");
+    drop(no_finger);
+    let Some(bus) = private_bus() else { return };
+    let fake = FakeFprintd::start(&bus, enrolled()).await;
+    assert!(Fprintd::at(&bus.address).present().await);
+    assert_eq!(fake.calls(), ["list "], "asked, never claimed");
+}

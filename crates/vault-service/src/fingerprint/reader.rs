@@ -28,6 +28,12 @@ pub enum Event {
 /// Dropping the future stops the verify and releases the reader.
 pub trait Reader: Send + Sync {
     fn verify(&self, tx: UnboundedSender<Event>) -> BoxFuture<'static, ()>;
+    /// Whether a reader with an enrolled finger of this user is there (asked
+    /// without claiming it). Without one the sheets say nothing about a
+    /// finger; a failed or denied question counts as there.
+    fn present(&self) -> BoxFuture<'static, bool> {
+        Box::pin(async { true })
+    }
 }
 
 /// No reader (tests, and the default where none is wired).
@@ -59,6 +65,16 @@ impl Fprintd {
 }
 
 impl Reader for Fprintd {
+    fn present(&self) -> BoxFuture<'static, bool> {
+        let address = self.address.clone();
+        Box::pin(async move {
+            match ask(address).await {
+                Ok(()) => true,
+                Err(e) => !fprintd::absent(fprintd::failure(&e)),
+            }
+        })
+    }
+
     fn verify(&self, tx: UnboundedSender<Event>) -> BoxFuture<'static, ()> {
         let address = self.address.clone();
         Box::pin(async move {
@@ -91,6 +107,15 @@ async fn connect(address: Option<String>) -> zbus::Result<zbus::Connection> {
         None => zbus::Connection::system().await,
         Some(a) => zbus::connection::Builder::address(a.as_str()).build().await,
     }
+}
+
+/// The default reader and this user's fingers, read-only.
+async fn ask(address: Option<String>) -> zbus::Result<()> {
+    let conn = connect(address).await?;
+    let path = ManagerProxy::new(&conn).await?.get_default_device().await?;
+    let dev = DeviceProxy::builder(&conn).path(path).build().await?;
+    dev.list_enrolled_fingers("").await?;
+    Ok(())
 }
 
 async fn run(address: Option<String>, tx: &UnboundedSender<Event>) -> zbus::Result<()> {

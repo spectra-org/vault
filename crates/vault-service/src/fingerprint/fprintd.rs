@@ -19,6 +19,12 @@ pub fn failure_name(name: &str) -> &'static str {
     }
 }
 
+/// No reader, no enrolled finger or no fprintd: nothing to say about it on a
+/// sheet (a busy or denied reader is there, so it is still said).
+pub fn absent(hint: &str) -> bool {
+    matches!(hint, "no_reader" | "no_fingers" | "no_service")
+}
+
 /// What a zbus error means (see `failure_name`).
 pub fn failure(e: &zbus::Error) -> &'static str {
     match e {

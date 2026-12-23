@@ -73,6 +73,9 @@ impl Core {
             return Ok(());
         }
         let id = self.sheet_id();
+        if finger {
+            self.finger_reader_check().await;
+        }
         let mut finger = if finger {
             self.finger_offer(&name)
         } else {

@@ -83,6 +83,7 @@ pub(super) enum Next {
 impl Core {
     /// One watcher event (the autofill task runs this).
     pub async fn autofill_event(self: &Arc<Self>, ev: Event) {
+        self.finger_reader_check().await;
         let generation = {
             let mut s = self.autofill.lock().unwrap();
             s.generation += 1;

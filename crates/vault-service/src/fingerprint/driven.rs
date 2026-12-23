@@ -12,6 +12,8 @@ use super::reader::{Event, Reader};
 pub struct Driven {
     tx: Mutex<Option<UnboundedSender<Event>>>,
     pub runs: Mutex<usize>,
+    /// No reader or no enrolled finger on this machine (`Reader::present`).
+    pub gone: std::sync::atomic::AtomicBool,
     ended: Arc<Mutex<usize>>,
 }
 
@@ -23,6 +25,11 @@ impl Drop for Ended {
 }
 
 impl Reader for Driven {
+    fn present(&self) -> spectra_rt::BoxFuture<'static, bool> {
+        let gone = self.gone.load(std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async move { !gone })
+    }
+
     fn verify(&self, tx: UnboundedSender<Event>) -> spectra_rt::BoxFuture<'static, ()> {
         *self.tx.lock().unwrap() = Some(tx);
         *self.runs.lock().unwrap() += 1;
